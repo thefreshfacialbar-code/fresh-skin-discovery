@@ -51,7 +51,20 @@ for (const consultation of consultations ?? []) {
 const eligibleCustomerIds = Array.from(
   firstSkinDiscoveryByCustomer.keys()
 );
+const { data: discoveryCustomers, error: customersError } =
+  eligibleCustomerIds.length > 0
+    ? await supabaseAdmin
+        .from("customers")
+        .select("id, first_name, last_name, email")
+        .eq("business_id", employeeSession.employee.business_id)
+        .in("id", eligibleCustomerIds)
+    : { data: [], error: null };
 
+if (customersError) {
+  throw new Error(
+    `Could not load Skin Discovery customers: ${customersError.message}`
+  );
+}
 const { data: shopifyOrders, error: shopifyOrdersError } =
   eligibleCustomerIds.length > 0
     ? await supabaseAdmin
@@ -202,6 +215,21 @@ const conversionRate =
   skinDiscoveryCustomerCount > 0
     ? (convertedCustomerCount / skinDiscoveryCustomerCount) * 100
     : 0;
+    const customerDetails = (discoveryCustomers ?? [])
+  .map((customer) => ({
+    id: customer.id,
+    name:
+      [customer.first_name, customer.last_name]
+        .filter(Boolean)
+        .join(" ") || "Name not provided",
+    email: customer.email || "Email not provided",
+    completedAt:
+      firstSkinDiscoveryByCustomer.get(customer.id) ?? null,
+    converted: convertedCustomerIds.has(customer.id),
+  }))
+  .sort((a, b) =>
+    (b.completedAt ?? "").localeCompare(a.completedAt ?? "")
+  );
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-10 text-[#302C2A]">
       <div className="mx-auto max-w-6xl">
@@ -347,6 +375,79 @@ const conversionRate =
   </p>
 </div>
 </section>
+
+<section className="mt-10">
+  <h2
+    className="text-2xl font-semibold"
+    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+  >
+    Skin Discovery Customers
+  </h2>
+
+  <p className="mt-2 text-sm text-[#5A5553]">
+    Customers who completed Skin Discovery since November 24, 2026.
+  </p>
+
+  <div className="mt-5 overflow-x-auto rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC]">
+    <table className="w-full min-w-[700px] text-left text-sm">
+      <thead className="border-b border-[#DAD6DB] bg-[#F7F4F1]">
+        <tr>
+          <th className="px-5 py-4 font-semibold">Customer Name</th>
+          <th className="px-5 py-4 font-semibold">Email</th>
+          <th className="px-5 py-4 font-semibold">Completed</th>
+          <th className="px-5 py-4 font-semibold">Converted</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {customerDetails.map((customer) => (
+          <tr
+            key={customer.id}
+            className="border-b border-[#EEE9E5] last:border-b-0"
+          >
+            <td className="px-5 py-4 font-medium">
+  <Link
+    href={`/fresh-desk/customers/${customer.id}`}
+    className="text-[#6D617C] underline underline-offset-4 hover:text-[#302C2A]"
+  >
+    {customer.name}
+  </Link>
+</td>
+
+            <td className="px-5 py-4">
+              {customer.email}
+            </td>
+
+            <td className="px-5 py-4">
+              {customer.completedAt
+                ? new Date(customer.completedAt).toLocaleDateString(
+                    "en-US",
+                    {
+                      timeZone: "America/New_York",
+                      month: "short",
+                      day: "numeric",
+                      year: "numeric",
+                    }
+                  )
+                : "—"}
+            </td>
+
+            <td className="px-5 py-4">
+              {customer.converted ? "Yes" : "No"}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+
+    {customerDetails.length === 0 && (
+      <p className="px-5 py-8 text-center text-sm text-[#5A5553]">
+        No Skin Discovery customers found.
+      </p>
+    )}
+  </div>
+</section>
+
       </div>
     </main>
   );
