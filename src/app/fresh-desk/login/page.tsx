@@ -89,7 +89,14 @@ export default function FreshDeskLoginPage() {
                 className="w-full rounded-xl border border-[#DAD6DB] bg-white px-4 py-3 text-neutral-900 outline-none focus:border-neutral-500"
               />
             </div>
-
+            <div className="text-right">
+              <a
+                href="/fresh-desk/forgot-password"
+                className="text-sm font-medium text-neutral-700 underline underline-offset-4 hover:text-neutral-900"
+              >
+                Forgot Password?
+              </a>
+            </div>
             {error ? (
               <p className="text-sm text-red-700">{error}</p>
             ) : null}
