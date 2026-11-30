@@ -42,7 +42,9 @@ if (!firstName || !lastName || !email || !role) {
   );
 }
 const appUrl =
-  process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000";
+  process.env.FRESH_DESK_APP_URL ??
+  process.env.NEXT_PUBLIC_APP_URL ??
+  "http://localhost:3000";
 
 const { data: inviteData, error: inviteError } =
   await supabaseAdmin.auth.admin.inviteUserByEmail(email, {
