@@ -141,7 +141,7 @@ const productRowsHtml = products
         <p style="margin:14px 0 0;">
           <a
             href="${product.productUrl}"
-            style="display:inline-block;padding:10px 18px;background:${colors.ink};color:#ffffff;text-decoration:none;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.08em;"
+            style="display:inline-block;padding:10px 18px;background:${isGentlemensCorner ? colors.ink : colors.accent};color:#ffffff;text-decoration:none;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.08em;"
           >
             SHOP THIS PICK
           </a>
@@ -238,7 +238,7 @@ return {
                     <p style="margin:24px 0 0;text-align:center;">
                       <a
                         href="${cartUrl}"
-                        style="display:inline-block;padding:14px 24px;background:${colors.ink};color:#ffffff;text-decoration:none;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.08em;"
+                        style="display:inline-block;padding:14px 24px;background:${isGentlemensCorner ? colors.ink : colors.accent};color:#ffffff;text-decoration:none;border-radius:999px;font-size:12px;font-weight:700;letter-spacing:0.08em;"
                       >
                         SHOP MY FRESH PICKS
                       </a>
@@ -254,7 +254,7 @@ return {
       <p style="margin:28px 0 0;text-align:center;">
         <a
           href="${skinPlanUrl}"
-          style="display:inline-block;padding:14px 22px;background:${colors.ink};color:#ffffff;text-decoration:none;border-radius:999px;"
+          style="display:inline-block;padding:14px 22px;background:${isGentlemensCorner ? colors.ink : colors.accent};color:#ffffff;text-decoration:none;border-radius:999px;"
         >
           View My Skin Plan
         </a>

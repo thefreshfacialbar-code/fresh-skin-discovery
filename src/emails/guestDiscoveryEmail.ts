@@ -300,7 +300,7 @@ const productButton = commerce?.productUrl
       <div style="margin-top: 16px;">
         <a
           href="${escapeHtml(commerce.productUrl)}"
-          style="display:inline-block; padding:12px 20px; background:${colors.ink}; color:#ffffff; text-decoration:none; border-radius:999px; font-size:12px; letter-spacing:1.5px; font-weight:700; font-family:Arial, Helvetica, sans-serif;"
+          style="display:inline-block; padding:12px 20px; background:${isGentlemensCorner ? colors.ink : colors.accent}; color:#ffffff; text-decoration:none; border-radius:999px; font-size:12px; letter-spacing:1.5px; font-weight:700; font-family:Arial, Helvetica, sans-serif;"
         >
           SHOP THIS PICK
         </a>
@@ -358,7 +358,7 @@ const shopAllButton = cartUrl
         <td style="padding: 6px 0 24px; text-align:center;">
           <a
             href="${escapeHtml(cartUrl)}"
-            style="display:inline-block; padding:14px 26px; background:${colors.ink}; color:#ffffff; text-decoration:none; border-radius:999px; font-size:12px; letter-spacing:1.5px; font-weight:700; font-family:Arial, Helvetica, sans-serif;"
+            style="display:inline-block; padding:14px 26px; background:${isCuratedSubmission(submission) ? colors.ink : colors.accent}; color:#ffffff; text-decoration:none; border-radius:999px; font-size:12px; letter-spacing:1.5px; font-weight:700; font-family:Arial, Helvetica, sans-serif;"
           >
             SHOP MY FRESH PICKS
           </a>
@@ -409,7 +409,7 @@ const productButton = commerce?.productUrl
         <td style="padding: 0 16px 14px;">
           <a
             href="${escapeHtml(commerce.productUrl)}"
-            style="display:inline-block; padding:10px 18px; background:${colors.ink}; color:#ffffff; text-decoration:none; border-radius:999px; font-size:11px; letter-spacing:1.5px; font-weight:700; font-family:Arial, Helvetica, sans-serif;"
+            style="display:inline-block; padding:10px 18px; background:${isCuratedSubmission(submission) ? colors.ink : colors.accent}; color:#ffffff; text-decoration:none; border-radius:999px; font-size:11px; letter-spacing:1.5px; font-weight:700; font-family:Arial, Helvetica, sans-serif;"
           >
             SHOP THIS PICK
           </a>
