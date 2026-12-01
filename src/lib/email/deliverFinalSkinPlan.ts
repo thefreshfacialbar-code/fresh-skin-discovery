@@ -303,8 +303,20 @@ export async function deliverFinalSkinPlan({
 }: DeliverFinalSkinPlanOptions): Promise<FinalSkinPlanDeliveryResult> {
   const apiKey = readEnv("RESEND_API_KEY");
   const fromEmail = readEnv("SKIN_DISCOVERY_EMAIL_FROM");
-  const appUrl = readEnv("NEXT_PUBLIC_APP_URL") || "http://localhost:3000";
-
+  const appUrl =
+  readEnv("NEXT_PUBLIC_APP_URL") ||
+  (process.env.NODE_ENV === "production"
+    ? "https://discovery.thefreshfacialbar.com"
+    : "http://localhost:3000");
+if (
+  process.env.NODE_ENV === "production" &&
+  appUrl.replace(/\/+$/, "") !== "https://discovery.thefreshfacialbar.com"
+) {
+  return {
+    success: false,
+    errorMessage: "Invalid production Skin Plan URL configuration.",
+  };
+}
   if (!apiKey || !fromEmail) {
     return {
       success: false,
