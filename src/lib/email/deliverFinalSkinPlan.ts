@@ -314,21 +314,14 @@ export async function deliverFinalSkinPlan({
   const appUrl =
   readEnv("NEXT_PUBLIC_APP_URL") ||
   (process.env.NODE_ENV === "production"
-    ? "https://discovery.thefreshfacialbar.com"
+    ? "https://freshdesk.thefreshfacialbar.com"
     : "http://localhost:3000");
-if (
-  process.env.NODE_ENV === "production" &&
-  appUrl.replace(/\/+$/, "") !== "https://discovery.thefreshfacialbar.com"
-) {
-  console.error("[FinalSkinPlanEmail] Configuration rejected", {
-  reason: "invalid_production_app_url",
-});
 
-  return {
-    success: false,
-    errorMessage: "Invalid production Skin Plan URL configuration.",
-  };
-}
+const skinPlanBaseUrl =
+  process.env.NODE_ENV === "production"
+    ? "https://discovery.thefreshfacialbar.com"
+    : appUrl;
+
   if (!apiKey || !fromEmail) {
     console.error("[FinalSkinPlanEmail] Configuration rejected", {
   reason: "missing_email_configuration",
@@ -347,15 +340,13 @@ if (
     replyTo: readEnv("SKIN_DISCOVERY_REPLY_TO") || undefined,
   });
 
-  const skinPlanUrl = `${appUrl}/skin-plan?token=${encodeURIComponent(
-    accessToken
-  )}`;
+  const skinPlanUrl = `${skinPlanBaseUrl}/skin-plan?token=${encodeURIComponent(accessToken)}`;
   const email = renderFinalSkinPlanEmail({
   firstName,
   experience,
   skinPlanUrl,
   products,
-  appUrl,
+  appUrl: skinPlanBaseUrl,
 });
 console.info("[FinalSkinPlanEmail] Resend request starting", {
   hasRecipient: Boolean(guestEmail?.trim()),
