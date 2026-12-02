@@ -301,8 +301,16 @@ export async function deliverFinalSkinPlan({
   experience,
   products,
 }: DeliverFinalSkinPlanOptions): Promise<FinalSkinPlanDeliveryResult> {
+  console.info("[FinalSkinPlanEmail] Delivery function started", {
+  environment: process.env.NODE_ENV,
+});
   const apiKey = readEnv("RESEND_API_KEY");
   const fromEmail = readEnv("SKIN_DISCOVERY_EMAIL_FROM");
+  console.info("[FinalSkinPlanEmail] Configuration check", {
+  hasApiKey: Boolean(apiKey),
+  hasFromEmail: Boolean(fromEmail),
+  hasAppUrl: Boolean(readEnv("NEXT_PUBLIC_APP_URL")),
+});
   const appUrl =
   readEnv("NEXT_PUBLIC_APP_URL") ||
   (process.env.NODE_ENV === "production"
@@ -312,12 +320,21 @@ if (
   process.env.NODE_ENV === "production" &&
   appUrl.replace(/\/+$/, "") !== "https://discovery.thefreshfacialbar.com"
 ) {
+  console.error("[FinalSkinPlanEmail] Configuration rejected", {
+  reason: "invalid_production_app_url",
+});
+
   return {
     success: false,
     errorMessage: "Invalid production Skin Plan URL configuration.",
   };
 }
   if (!apiKey || !fromEmail) {
+    console.error("[FinalSkinPlanEmail] Configuration rejected", {
+  reason: "missing_email_configuration",
+  hasApiKey: Boolean(apiKey),
+  hasFromEmail: Boolean(fromEmail),
+});
     return {
       success: false,
       errorMessage: "Final Skin Plan email delivery is not configured.",
@@ -340,6 +357,12 @@ if (
   products,
   appUrl,
 });
+console.info("[FinalSkinPlanEmail] Resend request starting", {
+  hasRecipient: Boolean(guestEmail?.trim()),
+  hasHtml: Boolean(email.html),
+  hasText: Boolean(email.text),
+  productCount: products.length,
+});
   const result = await provider.send({
   to: guestEmail,
   subject: firstName
@@ -348,7 +371,12 @@ if (
   html: email.html,
   text: email.text,
 });
-
+console.info("[FinalSkinPlanEmail] Resend response received", {
+  success: result.ok,
+  errorCode: result.errorCode ?? null,
+  hasErrorMessage: Boolean(result.errorMessage),
+  hasMessageId: Boolean(result.messageId),
+});
   if (!result.ok) {
     return {
       success: false,

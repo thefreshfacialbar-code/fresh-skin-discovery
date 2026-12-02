@@ -54,14 +54,24 @@ class ResendEmailProvider implements EmailProvider {
   }
 
   async send(message: EmailMessage): Promise<EmailSendResult> {
-    const response = await this.client.emails.send({
-      from: this.fromEmail,
-      to: message.to,
-      subject: message.subject,
-      html: message.html,
-      text: message.text,
-      replyTo: this.replyTo,
-    });
+    let response: Awaited<ReturnType<Resend["emails"]["send"]>>;
+
+    try {
+      response = await this.client.emails.send({
+        from: this.fromEmail,
+        to: message.to,
+        subject: message.subject,
+        html: message.html,
+        text: message.text,
+        replyTo: this.replyTo,
+      });
+    } catch (error) {
+      console.error("[EmailProvider] Resend request threw an exception", {
+        errorType: error instanceof Error ? error.name : typeof error,
+      });
+
+      throw error;
+    }
 
     if (response.error) {
       return {
