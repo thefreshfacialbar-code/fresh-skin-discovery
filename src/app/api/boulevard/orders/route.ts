@@ -279,19 +279,28 @@ return Response.json({
                 }>;
             }) =>
                 (lineGroup.lines ?? [])
-                    .filter((line) => line.id && line.name)
+                    .filter((line) => typeof line.id === "string" && line.id.length > 0)
                     .map((line) => ({
                         boulevard_order_id: savedOrder.id,
                         boulevard_line_id: line.id!,
                         boulevard_line_group_id: lineGroup.id ?? null,
 
-                        item_type: line.id!.startsWith("s_")
-    ? "service"
-    : /\bmembership\b/i.test(line.name ?? "")
-      ? "membership"
-      : "product",
+                       item_type: line.id!.startsWith("gc_")
+    ? "gift_card"
+    : line.id!.startsWith("g_")
+      ? "gratuity"
+      : line.id!.startsWith("s_")
+        ? "service"
+        : /\bmembership\b/i.test(line.name ?? "")
+          ? "membership"
+          : "product",
 
-                        item_name: line.name!,
+                        item_name: line.name ??
+    (line.id!.startsWith("gc_")
+        ? "Gift Card"
+        : line.id!.startsWith("g_")
+          ? "Gratuity"
+          : "Unknown Item"),
                         quantity: line.quantity ?? 1,
 
                         initial_price: line.initialPrice ?? null,
