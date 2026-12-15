@@ -26,6 +26,7 @@ export default async function FreshDeskSalesPage({
 const boulevardOrders: {
   id: string;
   completed_at: string | null;
+  historical_order_date: string | null;
 }[] = [];
 
 const boulevardPageSize = 500;
@@ -33,9 +34,8 @@ const boulevardPageSize = 500;
 for (let offset = 0; ; offset += boulevardPageSize) {
   const { data, error } = await supabaseAdmin
     .from("boulevard_orders")
-    .select("id, completed_at")
+    .select("id, completed_at, historical_order_date")
     .eq("business_id", employeeSession.employee.business_id)
-    .not("completed_at", "is", null)
     .order("id", { ascending: true })
     .range(offset, offset + boulevardPageSize - 1);
 
@@ -77,15 +77,18 @@ const reportEndDate = isValidDate(params.endDate)
 
 const boulevardOrderIds = (boulevardOrders ?? [])
   .filter((order) => {
-    if (!order.completed_at) return false;
+    const saleDate = order.historical_order_date
+      ? order.historical_order_date
+      : order.completed_at
+        ? new Date(order.completed_at).toLocaleDateString("en-CA", {
+            timeZone: "America/New_York",
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+          })
+        : null;
 
-    const saleDate = new Date(order.completed_at)
-      .toLocaleDateString("en-CA", {
-        timeZone: "America/New_York",
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-      });
+    if (!saleDate) return false;
 
     return (
       saleDate >= reportStartDate &&
