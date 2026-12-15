@@ -81,6 +81,31 @@ export default async function FreshDeskReportsPage() {
     View Report →
   </p>
 </Link>
+<Link
+  href="/fresh-desk/sales"
+  className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6 transition hover:border-[#908A9B] hover:shadow-sm"
+>
+  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#908A9B]">
+    Business Performance
+  </p>
+
+  <h2
+    className="mt-3 text-2xl"
+    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+  >
+    Sales Summary
+  </h2>
+
+  <p className="mt-3 text-sm text-[#5A5553]">
+    View combined Boulevard and Shopify sales, including services,
+    products, memberships, gift cards, gratuities, and events.
+    Filter by date or select a reporting period.
+  </p>
+
+  <p className="mt-5 text-sm font-semibold text-[#6D617C]">
+    View Report →
+  </p>
+</Link>
         </section>
       </div>
     </main>

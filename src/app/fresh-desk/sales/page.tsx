@@ -1,0 +1,683 @@
+import "server-only";
+import { supabaseAdmin } from "@/lib/supabaseAdmin";
+import { redirect } from "next/navigation";
+import Link from "next/link";
+import { requireFreshDeskEmployee } from "@/lib/requireFreshDeskEmployee";
+
+type SalesPageProps = {
+  searchParams: Promise<{
+    startDate?: string;
+    endDate?: string;
+  }>;
+};
+
+export default async function FreshDeskSalesPage({
+  searchParams,
+}: SalesPageProps) {
+  const employeeSession = await requireFreshDeskEmployee();
+
+  if (!employeeSession) {
+    redirect("/fresh-desk/login");
+  }
+
+  if (employeeSession.employee.role !== "owner_admin") {
+    redirect("/fresh-desk");
+  }
+const boulevardOrders: {
+  id: string;
+  completed_at: string | null;
+}[] = [];
+
+const boulevardPageSize = 500;
+
+for (let offset = 0; ; offset += boulevardPageSize) {
+  const { data, error } = await supabaseAdmin
+    .from("boulevard_orders")
+    .select("id, completed_at")
+    .eq("business_id", employeeSession.employee.business_id)
+    .not("completed_at", "is", null)
+    .order("id", { ascending: true })
+    .range(offset, offset + boulevardPageSize - 1);
+
+  if (error) {
+    throw new Error(
+      `Could not load Boulevard sales: ${error.message}`
+    );
+  }
+
+  boulevardOrders.push(...(data ?? []));
+
+  if ((data?.length ?? 0) < boulevardPageSize) {
+    break;
+  }
+}
+
+
+console.log(
+  "Sales Summary Boulevard orders loaded:",
+  boulevardOrders?.length ?? 0
+);
+const params = await searchParams;
+
+const isValidDate = (value?: string) =>
+  typeof value === "string" &&
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+  new Date(`${value}T00:00:00Z`)
+    .toISOString()
+    .slice(0, 10) === value;
+
+const reportStartDate = isValidDate(params.startDate)
+  ? params.startDate!
+  : "2026-12-01";
+
+const reportEndDate = isValidDate(params.endDate)
+  ? params.endDate!
+  : "2026-12-14";
+
+const boulevardOrderIds = (boulevardOrders ?? [])
+  .filter((order) => {
+    if (!order.completed_at) return false;
+
+    const saleDate = new Date(order.completed_at)
+      .toLocaleDateString("en-CA", {
+        timeZone: "America/New_York",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      });
+
+    return (
+      saleDate >= reportStartDate &&
+      saleDate <= reportEndDate
+    );
+  })
+  .map((order) => order.id);
+
+const boulevardItems: {
+  boulevard_order_id: string;
+  item_type: string;
+  current_subtotal: number | null;
+}[] = [];
+
+const boulevardItemPageSize = 500;
+const boulevardOrderBatchSize = 100;
+
+for (
+  let batchStart = 0;
+  batchStart < boulevardOrderIds.length;
+  batchStart += boulevardOrderBatchSize
+) {
+  const orderIdBatch = boulevardOrderIds.slice(
+    batchStart,
+    batchStart + boulevardOrderBatchSize
+  );
+
+  for (
+    let offset = 0;
+    ;
+    offset += boulevardItemPageSize
+  ) {
+    const { data, error } = await supabaseAdmin
+      .from("boulevard_order_items")
+      .select("boulevard_order_id, item_type, current_subtotal")
+      .in("boulevard_order_id", orderIdBatch)
+      .order("boulevard_order_id", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + boulevardItemPageSize - 1);
+
+    if (error) {
+      throw new Error(
+        `Could not load Boulevard line items: ${error.message}`
+      );
+    }
+
+    boulevardItems.push(...(data ?? []));
+
+    if ((data?.length ?? 0) < boulevardItemPageSize) {
+      break;
+    }
+  }
+}
+
+
+
+console.log(
+  "Sales Summary Boulevard line items loaded:",
+  boulevardItems?.length ?? 0
+);
+const boulevardSales = {
+  service: 0,
+  product: 0,
+  membership: 0,
+  gift_card: 0,
+  gratuity: 0,
+};
+
+for (const item of boulevardItems ?? []) {
+  const category = item.item_type as keyof typeof boulevardSales;
+
+  if (category in boulevardSales) {
+    boulevardSales[category] += Number(item.current_subtotal ?? 0);
+  }
+}
+
+for (const category of Object.keys(boulevardSales) as Array<
+  keyof typeof boulevardSales
+>) {
+  boulevardSales[category] =
+    Math.round(boulevardSales[category]) / 100;
+}
+
+console.log("Sales Summary Boulevard totals:", boulevardSales);
+const getEasternMidnightUTC = (date: string) => {
+  const [year, month, day] = date.split("-").map(Number);
+
+  const utcMidnight = new Date(
+    Date.UTC(year, month - 1, day)
+  );
+
+  const easternTime = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).format(utcMidnight);
+
+  const offsetHours = Number(easternTime) === 19 ? 5 : 4;
+
+  return new Date(
+    utcMidnight.getTime() + offsetHours * 60 * 60 * 1000
+  ).toISOString();
+};
+
+const endDateExclusive = new Date(
+  `${reportEndDate}T00:00:00Z`
+);
+
+endDateExclusive.setUTCDate(
+  endDateExclusive.getUTCDate() + 1
+);
+
+const shopifyStartUTC =
+  getEasternMidnightUTC(reportStartDate);
+
+const shopifyEndUTC =
+  getEasternMidnightUTC(
+    endDateExclusive.toISOString().slice(0, 10)
+  );
+const shopifyOrders: {
+  id: string;
+  financial_status: string | null;
+  subtotal: number | null;
+  total_tax: number | null;
+  total_price: number | null;
+  order_created_at: string | null;
+}[] = [];
+
+const shopifyPageSize = 500;
+
+for (let offset = 0; ; offset += shopifyPageSize) {
+  const { data, error } = await supabaseAdmin
+    .from("shopify_orders")
+    .select(
+      "id, financial_status, subtotal, total_tax, total_price, order_created_at"
+    )
+    .eq("business_id", employeeSession.employee.business_id)
+    .gte("order_created_at", shopifyStartUTC)
+    .lt("order_created_at", shopifyEndUTC)
+    .order("id", { ascending: true })
+    .range(offset, offset + shopifyPageSize - 1);
+
+  if (error) {
+    throw new Error(
+      `Could not load Shopify sales: ${error.message}`
+    );
+  }
+
+  shopifyOrders.push(...(data ?? []));
+
+  if ((data?.length ?? 0) < shopifyPageSize) {
+    break;
+  }
+}
+
+
+
+console.log(
+  "Sales Summary Shopify orders loaded:",
+  shopifyOrders?.length ?? 0
+);
+const shopifyOrderIds = (shopifyOrders ?? []).map(
+  (order) => order.id
+);
+
+const shopifyItems: {
+  shopify_order_id: string;
+  item_type: string;
+  total_price: number | null;
+}[] = [];
+
+const shopifyItemPageSize = 500;
+const shopifyOrderBatchSize = 100;
+
+for (
+  let batchStart = 0;
+  batchStart < shopifyOrderIds.length;
+  batchStart += shopifyOrderBatchSize
+) {
+  const orderIdBatch = shopifyOrderIds.slice(
+    batchStart,
+    batchStart + shopifyOrderBatchSize
+  );
+
+  for (let offset = 0; ; offset += shopifyItemPageSize) {
+    const { data, error } = await supabaseAdmin
+      .from("shopify_order_items")
+      .select("shopify_order_id, item_type, total_price")
+      .in("shopify_order_id", orderIdBatch)
+      .order("shopify_order_id", { ascending: true })
+      .order("id", { ascending: true })
+      .range(offset, offset + shopifyItemPageSize - 1);
+
+    if (error) {
+      throw new Error(
+        `Could not load Shopify line items: ${error.message}`
+      );
+    }
+
+    shopifyItems.push(...(data ?? []));
+
+    if ((data?.length ?? 0) < shopifyItemPageSize) {
+      break;
+    }
+  }
+}
+
+
+
+console.log(
+  "Sales Summary Shopify line items loaded:",
+  shopifyItems?.length ?? 0
+);
+console.log("Sales Summary data volume:", {
+  boulevardOrders: boulevardOrders?.length ?? 0,
+  boulevardItems: boulevardItems?.length ?? 0,
+  shopifyOrders: shopifyOrders?.length ?? 0,
+  shopifyItems: shopifyItems?.length ?? 0,
+});
+const shopifySales = {
+  product: 0,
+  event: 0,
+  gift_card: 0,
+};
+
+for (const order of shopifyOrders ?? []) {
+  if (order.financial_status?.toUpperCase() !== "PAID") {
+    continue;
+  }
+
+  const orderItems = (shopifyItems ?? []).filter(
+    (item) => item.shopify_order_id === order.id
+  );
+
+  const categories = new Set(
+    orderItems.map((item) => item.item_type)
+  );
+
+  if (categories.size !== 1) {
+    console.warn(
+      "Skipping Shopify order with mixed or missing categories:",
+      order.id
+    );
+    continue;
+  }
+
+  const category = orderItems[0]
+    .item_type as keyof typeof shopifySales;
+
+  if (category in shopifySales) {
+    shopifySales[category] += Number(order.total_price ?? 0);
+  }
+}
+
+console.log("Sales Summary Shopify totals:", shopifySales);
+const combinedSales = {
+  service: boulevardSales.service,
+  product: boulevardSales.product + shopifySales.product,
+  membership: boulevardSales.membership,
+  gift_card: boulevardSales.gift_card + shopifySales.gift_card,
+  gratuity: boulevardSales.gratuity,
+  event: shopifySales.event,
+};
+
+const combinedTotal = Math.round(
+  Object.values(combinedSales).reduce(
+    (sum, amount) => sum + amount,
+    0
+  ) * 100
+) / 100;
+
+console.log("Sales Summary Combined totals:", {
+  ...combinedSales,
+  total: combinedTotal,
+});
+  return (
+    <main className="min-h-screen bg-[#FAF7F1] px-6 py-10 text-[#302C2A]">
+      <div className="mx-auto max-w-6xl">
+        <Link
+  href="/fresh-desk/reports"
+  className="text-sm font-semibold text-[#908A9B] hover:underline"
+>
+  ← Back to Reports
+</Link>
+
+        <div className="mt-8">
+          <p className="text-sm font-semibold uppercase tracking-[0.22em] text-[#908A9B]">
+            Fresh Facial Bar
+          </p>
+
+          <h1 className="mt-3 text-3xl font-semibold">
+            Sales Summary
+          </h1>
+
+          <p className="mt-3 text-[#6F6966]">
+            Combined Boulevard and Shopify sales reporting.
+          </p>
+          <form
+  method="GET"
+  action="/fresh-desk/sales"
+  className="mt-8 flex flex-wrap items-end gap-4 rounded-2xl border border-[#E8E1D9] bg-white p-5"
+>
+  <div>
+    <label
+      htmlFor="startDate"
+      className="mb-2 block text-sm font-semibold text-[#6F6966]"
+    >
+      Start Date
+    </label>
+
+    <input
+      id="startDate"
+      name="startDate"
+      type="date"
+      defaultValue={reportStartDate}
+      className="rounded-lg border border-[#D8D1C9] px-3 py-2 text-[#302C2A]"
+    />
+  </div>
+
+  <div>
+    <label
+      htmlFor="endDate"
+      className="mb-2 block text-sm font-semibold text-[#6F6966]"
+    >
+      End Date
+    </label>
+
+    <input
+      id="endDate"
+      name="endDate"
+      type="date"
+      defaultValue={reportEndDate}
+      className="rounded-lg border border-[#D8D1C9] px-3 py-2 text-[#302C2A]"
+    />
+  </div>
+
+  <button
+    type="submit"
+    className="rounded-lg bg-[#302C2A] px-5 py-2 font-semibold text-white hover:bg-[#4A4440]"
+  >
+    Apply Dates
+  </button>
+</form>
+<div className="mt-4 flex flex-wrap gap-3">
+  <Link
+    href={`/fresh-desk/sales?startDate=${new Intl.DateTimeFormat(
+      "en-CA",
+      {
+        timeZone: "America/New_York",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }
+    ).format(new Date())}&endDate=${new Intl.DateTimeFormat(
+      "en-CA",
+      {
+        timeZone: "America/New_York",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+      }
+    ).format(new Date())}`}
+    className="rounded-lg border border-[#D8D1C9] bg-white px-4 py-2 text-sm font-semibold text-[#302C2A] hover:bg-[#F3EEE8]"
+  >
+    Today
+  </Link>
+  <Link
+  href={(() => {
+    const easternToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const yesterday = new Date(`${easternToday}T12:00:00Z`);
+
+    yesterday.setUTCDate(yesterday.getUTCDate() - 1);
+
+    const date = yesterday.toISOString().slice(0, 10);
+
+    return `/fresh-desk/sales?startDate=${date}&endDate=${date}`;
+  })()}
+  className="rounded-lg border border-[#D8D1C9] bg-white px-4 py-2 text-sm font-semibold text-[#302C2A] hover:bg-[#F3EEE8]"
+>
+  Yesterday
+</Link>
+<Link
+  href={(() => {
+    const easternToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const firstDay = `${easternToday.slice(0, 7)}-01`;
+
+    return `/fresh-desk/sales?startDate=${firstDay}&endDate=${easternToday}`;
+  })()}
+  className="rounded-lg border border-[#D8D1C9] bg-white px-4 py-2 text-sm font-semibold text-[#302C2A] hover:bg-[#F3EEE8]"
+>
+  This Month
+</Link>
+<Link
+  href={(() => {
+    const easternToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const [year, month] = easternToday
+      .split("-")
+      .map(Number);
+
+    const firstDayOfThisMonth = new Date(
+      Date.UTC(year, month - 1, 1)
+    );
+
+    const lastDayOfPreviousMonth = new Date(
+      firstDayOfThisMonth.getTime() - 24 * 60 * 60 * 1000
+    );
+
+    const firstDayOfPreviousMonth = new Date(
+      Date.UTC(
+        lastDayOfPreviousMonth.getUTCFullYear(),
+        lastDayOfPreviousMonth.getUTCMonth(),
+        1
+      )
+    );
+
+    const startDate = firstDayOfPreviousMonth
+      .toISOString()
+      .slice(0, 10);
+
+    const endDate = lastDayOfPreviousMonth
+      .toISOString()
+      .slice(0, 10);
+
+    return `/fresh-desk/sales?startDate=${startDate}&endDate=${endDate}`;
+  })()}
+  className="rounded-lg border border-[#D8D1C9] bg-white px-4 py-2 text-sm font-semibold text-[#302C2A] hover:bg-[#F3EEE8]"
+>
+  Last Month
+</Link>
+<Link
+  href={(() => {
+    const easternToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const start = new Date(`${easternToday}T12:00:00Z`);
+
+    start.setUTCDate(start.getUTCDate() - 6);
+
+    const startDate = start.toISOString().slice(0, 10);
+
+    return `/fresh-desk/sales?startDate=${startDate}&endDate=${easternToday}`;
+  })()}
+  className="rounded-lg border border-[#D8D1C9] bg-white px-4 py-2 text-sm font-semibold text-[#302C2A] hover:bg-[#F3EEE8]"
+>
+  Last 7 Days
+</Link>
+<Link
+  href={(() => {
+    const easternToday = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/New_York",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+
+    const year = easternToday.slice(0, 4);
+    const startDate = `${year}-01-01`;
+
+    return `/fresh-desk/sales?startDate=${startDate}&endDate=${easternToday}`;
+  })()}
+  className="rounded-lg border border-[#D8D1C9] bg-white px-4 py-2 text-sm font-semibold text-[#302C2A] hover:bg-[#F3EEE8]"
+>
+  Year to Date
+</Link>
+</div>
+          <div className="mt-8 rounded-2xl border border-[#E8E1D9] bg-white p-6 shadow-sm">
+  <p className="text-sm font-semibold uppercase tracking-wider text-[#908A9B]">
+    Combined Sales
+  </p>
+
+  <p className="mt-2 text-sm text-[#6F6966]">
+  {new Date(`${reportStartDate}T12:00:00Z`).toLocaleDateString(
+    "en-US",
+    {
+      timeZone: "UTC",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    }
+  )}
+
+  {reportStartDate !== reportEndDate && (
+    <>
+      {" – "}
+      {new Date(`${reportEndDate}T12:00:00Z`).toLocaleDateString(
+        "en-US",
+        {
+          timeZone: "UTC",
+          month: "long",
+          day: "numeric",
+          year: "numeric",
+        }
+      )}
+    </>
+  )}
+</p>
+
+  <p className="mt-4 text-4xl font-semibold text-[#302C2A]">
+    {combinedTotal.toLocaleString("en-US", {
+      style: "currency",
+      currency: "USD",
+    })}
+  </p>
+
+  <p className="mt-3 text-sm text-[#6F6966]">
+    Boulevard + Shopify
+  </p>
+</div>
+<div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+  {[
+    { label: "Services", amount: combinedSales.service },
+    { label: "Products", amount: combinedSales.product },
+    { label: "Memberships", amount: combinedSales.membership },
+    { label: "Gift Cards", amount: combinedSales.gift_card },
+    { label: "Gratuities", amount: combinedSales.gratuity },
+    { label: "Events", amount: combinedSales.event },
+  ].map((category) => (
+    <div
+      key={category.label}
+      className="rounded-2xl border border-[#E8E1D9] bg-white p-5 shadow-sm"
+    >
+      <p className="text-sm font-medium text-[#908A9B]">
+        {category.label}
+      </p>
+
+      <p className="mt-3 text-2xl font-semibold text-[#302C2A]">
+        {category.amount.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+        })}
+      </p>
+    </div>
+  ))}
+</div>
+<div className="mt-8 grid gap-4 sm:grid-cols-2">
+  {[
+    {
+      label: "Boulevard Sales",
+      amount: Object.values(boulevardSales).reduce(
+        (sum, value) => sum + value,
+        0
+      ),
+    },
+    {
+      label: "Shopify Sales",
+      amount: Object.values(shopifySales).reduce(
+        (sum, value) => sum + value,
+        0
+      ),
+    },
+  ].map((source) => (
+    <div
+      key={source.label}
+      className="rounded-2xl border border-[#E8E1D9] bg-white p-6 shadow-sm"
+    >
+      <p className="text-sm font-semibold text-[#908A9B]">
+        {source.label}
+      </p>
+
+      <p className="mt-3 text-3xl font-semibold text-[#302C2A]">
+        {source.amount.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+        })}
+      </p>
+    </div>
+  ))}
+</div>
+        </div>
+      </div>
+    </main>
+  );
+}
