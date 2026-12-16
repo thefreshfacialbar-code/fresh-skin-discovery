@@ -916,23 +916,33 @@ const sortedSalesByItem = [...salesByItem].sort((a, b) => {
           </summary>
 
           <div className="overflow-x-auto px-5 pb-5">
-            <table className="w-full text-left text-sm">
+            <table
+  className={`w-full text-left text-sm ${
+    category.key === "product" ? "min-w-[800px]" : ""
+  }`}
+>
               <thead>
-                <tr className="border-b border-[#E8E1D9]">
-                  <th className="py-3">Item</th>
-<th className="py-3">Source</th>
-<th className="py-3 text-right">Quantity</th>
-<th className="py-3 text-right">Sales</th>
+  <tr className="border-b border-[#E8E1D9]">
+    <th className="py-3">Item</th>
+    <th className="py-3">Source</th>
+    <th className="py-3 text-right">Quantity</th>
+    <th className="py-3 text-right">Sales</th>
 
-{category.key === "product" && (
-  <>
-    <th className="py-3 text-right">Total Cost</th>
-    <th className="py-3 text-right">Gross Profit</th>
-    <th className="py-3 text-right">Gross Margin</th>
-  </>
-)}
-                </tr>
-              </thead>
+    {category.key === "product" && (
+      <>
+        <th className="py-3 pl-4 text-right whitespace-nowrap">
+          Total Cost
+        </th>
+        <th className="py-3 pl-4 text-right whitespace-nowrap">
+          Gross Profit
+        </th>
+        <th className="py-3 pl-4 text-right whitespace-nowrap">
+          Gross Margin
+        </th>
+      </>
+    )}
+  </tr>
+</thead>
 
               <tbody>
                 {items.map((item) => (
@@ -985,21 +995,21 @@ const sortedSalesByItem = [...salesByItem].sort((a, b) => {
   <tr className="border-t-2 border-[#E8E1D9] bg-[#FAF8F5] font-semibold text-[#302C2A]">
     <td className="py-4 pl-2">Category Total</td>
     <td className="py-4"></td>
-    <td className="py-4 text-right">
-      {items
-        .reduce((sum, item) => sum + item.quantity, 0)
-        .toLocaleString("en-US")}
-    </td>
-    <td className="py-4 pr-2 text-right">
-      {items
-        .reduce((sum, item) => sum + item.totalSales, 0)
-        .toLocaleString("en-US", {
-          style: "currency",
-          currency: "USD",
-        })}
-    </td>
+    <td className="py-4 pr-6 text-right whitespace-nowrap">
+  {items
+    .reduce((sum, item) => sum + item.quantity, 0)
+    .toLocaleString("en-US")}
+</td>
+    <td className="py-4 pl-6 pr-2 text-right whitespace-nowrap">
+  {items
+    .reduce((sum, item) => sum + item.totalSales, 0)
+    .toLocaleString("en-US", {
+      style: "currency",
+      currency: "USD",
+    })}
+</td>
     {category.key === "product" && (
-  <td className="py-4 text-right">
+  <td className="py-4 pl-4 text-right whitespace-nowrap">
     {items.some((item) => item.totalCost == null)
       ? "—"
       : items
