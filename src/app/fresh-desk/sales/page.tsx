@@ -23,6 +23,69 @@ export default async function FreshDeskSalesPage({
   if (employeeSession.employee.role !== "owner_admin") {
     redirect("/fresh-desk");
   }
+  const { data: productCostRecords, error: productCostError } =
+  await supabaseAdmin
+    .from("products")
+    .select(
+      "id, name, brand, boulevard_product_id, shopify_variant_id, unit_cost"
+    )
+    .eq("business_id", employeeSession.employee.business_id);
+
+if (productCostError) {
+  throw new Error(
+    `Could not load product costs: ${productCostError.message}`
+  );
+}
+const productCostByName = new Map<
+  string,
+  number | null
+>();
+
+for (const product of productCostRecords ?? []) {
+  const normalizedName = product.name?.trim().toLowerCase();
+
+  if (!normalizedName) {
+    continue;
+  }
+
+  if (productCostByName.has(normalizedName)) {
+    // Avoid selecting an arbitrary cost when names are duplicated.
+    productCostByName.set(normalizedName, null);
+    continue;
+  }
+
+  productCostByName.set(
+    normalizedName,
+    product.unit_cost === null
+      ? null
+      : Number(product.unit_cost)
+  );
+}
+const productCostByShopifyVariantId = new Map<
+  string,
+  number | null
+>();
+
+for (const product of productCostRecords ?? []) {
+  const variantId = product.shopify_variant_id?.trim();
+
+  if (!variantId) {
+    continue;
+  }
+
+  if (productCostByShopifyVariantId.has(variantId)) {
+    // Duplicate variant IDs are ambiguous.
+    productCostByShopifyVariantId.set(variantId, null);
+    continue;
+  }
+
+  productCostByShopifyVariantId.set(
+    variantId,
+    product.unit_cost === null
+      ? null
+      : Number(product.unit_cost)
+  );
+}
 const boulevardOrders: {
   id: string;
   completed_at: string | null;
@@ -159,8 +222,12 @@ type SalesItemSummary = {
   quantity: number;
   totalSales: number;
   source: "Boulevard" | "Shopify";
-};
 
+  unitCost?: number | null;
+  totalCost?: number | null;
+  grossProfit?: number | null;
+  grossMarginPercent?: number | null;
+};
 const salesByItem: SalesItemSummary[] = [];
 const boulevardSales = {
   service: 0,
@@ -179,7 +246,12 @@ for (const item of boulevardItems ?? []) {
   const itemName = item.item_name?.trim() || "Unnamed Item";
   const quantity = Number(item.quantity ?? 0);
   const totalSales = Number(item.current_subtotal ?? 0) / 100;
+const normalizedItemName = itemName.toLowerCase();
 
+const unitCost =
+  category === "product"
+    ? (productCostByName.get(normalizedItemName) ?? null)
+    : null;
   const existingItem = salesByItem.find(
     (entry) =>
       entry.source === "Boulevard" &&
@@ -188,17 +260,18 @@ for (const item of boulevardItems ?? []) {
   );
 
   if (existingItem) {
-    existingItem.quantity += quantity;
-    existingItem.totalSales += totalSales;
-  } else {
-    salesByItem.push({
-      source: "Boulevard",
-      category,
-      itemName,
-      quantity,
-      totalSales,
-    });
-  }
+  existingItem.quantity += quantity;
+  existingItem.totalSales += totalSales;
+} else {
+  salesByItem.push({
+    source: "Boulevard",
+    category,
+    itemName,
+    quantity,
+    totalSales,
+    unitCost,
+  });
+}
 }
 }
 
@@ -237,7 +310,25 @@ const endDateExclusive = new Date(
 endDateExclusive.setUTCDate(
   endDateExclusive.getUTCDate() + 1
 );
+for (const entry of salesByItem) {
+  if (entry.source !== "Boulevard" || entry.category !== "product") {
+    continue;
+  }
 
+  entry.totalCost =
+    entry.unitCost === null || entry.unitCost === undefined
+      ? null
+      : entry.quantity * entry.unitCost;
+      entry.grossProfit =
+  entry.totalCost === null
+    ? null
+    : entry.totalSales - entry.totalCost;
+
+entry.grossMarginPercent =
+  entry.grossProfit === null || entry.totalSales === 0
+    ? null
+    : (entry.grossProfit / entry.totalSales) * 100;
+}
 const shopifyStartUTC =
   getEasternMidnightUTC(reportStartDate);
 
@@ -293,6 +384,7 @@ const shopifyOrderIds = (shopifyOrders ?? []).map(
 
 const shopifyItems: {
   shopify_order_id: string;
+  shopify_variant_id: string | null;
   item_type: string | null;
   product_name: string | null;
   variant_name: string | null;
@@ -317,8 +409,8 @@ for (
   for (let offset = 0; ; offset += shopifyItemPageSize) {
     const { data, error } = await supabaseAdmin
       .from("shopify_order_items")
-      .select(
-  "shopify_order_id, item_type, product_name, variant_name, quantity, current_quantity, total_price"
+.select(
+  "shopify_order_id, shopify_variant_id, item_type, product_name, variant_name, quantity, current_quantity, total_price"
 )
       .in("shopify_order_id", orderIdBatch)
       .order("shopify_order_id", { ascending: true })
@@ -410,7 +502,16 @@ for (const order of shopifyOrders ?? []) {
     const quantity = Number(
       item.current_quantity ?? item.quantity ?? 0
     );
+const shopifyVariantId = item.shopify_variant_id?.trim();
 
+const unitCost =
+  category === "product" && shopifyVariantId
+    ? (productCostByShopifyVariantId.get(shopifyVariantId) ?? null)
+    : null;
+    const itemTotalCost =
+  category === "product" && unitCost !== null
+    ? quantity * unitCost
+    : null;
     // Allocate the existing order total proportionally
     // across its line items to preserve reconciliation.
     const itemSales =
@@ -428,22 +529,50 @@ for (const order of shopifyOrders ?? []) {
         entry.itemName === itemName
     );
 
-    if (existingItem) {
-      existingItem.quantity += quantity;
-      existingItem.totalSales += itemSales;
-    } else {
-      salesByItem.push({
-        source: "Shopify",
-        category,
-        itemName,
-        quantity,
-        totalSales: itemSales,
-      });
-    }
+ if (existingItem) {
+  existingItem.quantity += quantity;
+  existingItem.totalSales += itemSales;
+
+  // Preserve unknown costs rather than treating them as zero.
+  existingItem.totalCost =
+    existingItem.totalCost == null || itemTotalCost === null
+      ? null
+      : existingItem.totalCost + itemTotalCost;
+
+  // A grouped product has a known unit cost only
+  // when all its order lines have the same cost.
+  if (existingItem.unitCost !== unitCost) {
+    existingItem.unitCost = null;
+  }
+} else {
+  salesByItem.push({
+    source: "Shopify",
+    category,
+    itemName,
+    quantity,
+    totalSales: itemSales,
+    unitCost,
+    totalCost: itemTotalCost,
+  });
+}
   }
 }
 }
+for (const entry of salesByItem) {
+  if (entry.source !== "Shopify" || entry.category !== "product") {
+    continue;
+  }
 
+  entry.grossProfit =
+    entry.totalCost == null
+      ? null
+      : entry.totalSales - entry.totalCost;
+
+  entry.grossMarginPercent =
+    entry.grossProfit === null || entry.totalSales === 0
+      ? null
+      : (entry.grossProfit / entry.totalSales) * 100;
+}
 console.log("Sales Summary Shopify totals:", shopifySales);
 const combinedSales = {
   service: boulevardSales.service,
@@ -791,9 +920,17 @@ const sortedSalesByItem = [...salesByItem].sort((a, b) => {
               <thead>
                 <tr className="border-b border-[#E8E1D9]">
                   <th className="py-3">Item</th>
-                  <th className="py-3">Source</th>
-                  <th className="py-3 text-right">Quantity</th>
-                  <th className="py-3 text-right">Sales</th>
+<th className="py-3">Source</th>
+<th className="py-3 text-right">Quantity</th>
+<th className="py-3 text-right">Sales</th>
+
+{category.key === "product" && (
+  <>
+    <th className="py-3 text-right">Total Cost</th>
+    <th className="py-3 text-right">Gross Profit</th>
+    <th className="py-3 text-right">Gross Margin</th>
+  </>
+)}
                 </tr>
               </thead>
 
@@ -814,6 +951,33 @@ const sortedSalesByItem = [...salesByItem].sort((a, b) => {
                         currency: "USD",
                       })}
                     </td>
+                    {category.key === "product" && (
+  <td className="py-3 text-right">
+    {item.totalCost == null
+      ? "—"
+      : item.totalCost.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+        })}
+  </td>
+)}
+{category.key === "product" && (
+  <td className="py-3 text-right">
+    {item.grossProfit == null
+      ? "—"
+      : item.grossProfit.toLocaleString("en-US", {
+          style: "currency",
+          currency: "USD",
+        })}
+  </td>
+)}
+{category.key === "product" && (
+  <td className="py-3 text-right">
+    {item.grossMarginPercent == null
+      ? "—"
+      : `${item.grossMarginPercent.toFixed(1)}%`}
+  </td>
+)}
                   </tr>
                 ))}
               </tbody>
@@ -834,6 +998,48 @@ const sortedSalesByItem = [...salesByItem].sort((a, b) => {
           currency: "USD",
         })}
     </td>
+    {category.key === "product" && (
+  <td className="py-4 text-right">
+    {items.some((item) => item.totalCost == null)
+      ? "—"
+      : items
+          .reduce((sum, item) => sum + (item.totalCost ?? 0), 0)
+          .toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD",
+          })}
+  </td>
+)}
+{category.key === "product" && (
+  <td className="py-4 text-right">
+    {items.some((item) => item.grossProfit == null)
+      ? "—"
+      : items
+          .reduce((sum, item) => sum + (item.grossProfit ?? 0), 0)
+          .toLocaleString("en-US", {
+            style: "currency",
+            currency: "USD",
+          })}
+  </td>
+)}
+{category.key === "product" && (
+  <td className="py-4 pr-2 text-right">
+    {items.some((item) => item.grossProfit == null) ||
+    items.reduce((sum, item) => sum + item.totalSales, 0) === 0
+      ? "—"
+      : `${(
+          (items.reduce(
+            (sum, item) => sum + (item.grossProfit ?? 0),
+            0
+          ) /
+            items.reduce(
+              (sum, item) => sum + item.totalSales,
+              0
+            )) *
+          100
+        ).toFixed(1)}%`}
+  </td>
+)}
   </tr>
 </tfoot>
             </table>

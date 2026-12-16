@@ -293,7 +293,6 @@ if (!isEligibleMatch) {
           vendor.website_url,
           selectedMatch.manufacturerHandle
         );
-
   if (
     String(selectedProduct.vendorProductId) !==
     String(selectedMatch.manufacturerProductId)
