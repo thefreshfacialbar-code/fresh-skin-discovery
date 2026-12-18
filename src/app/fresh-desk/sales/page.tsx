@@ -27,14 +27,42 @@ export default async function FreshDeskSalesPage({
   await supabaseAdmin
     .from("products")
     .select(
-      "id, name, brand, boulevard_product_id, shopify_variant_id, unit_cost"
-    )
+  "id, name, brand, category, boulevard_product_id, shopify_variant_id, unit_cost"
+)
     .eq("business_id", employeeSession.employee.business_id);
 
 if (productCostError) {
   throw new Error(
     `Could not load product costs: ${productCostError.message}`
   );
+}
+type ProductSalesClassification = {
+  brand: string;
+  category: string;
+};
+
+const productClassificationByName = new Map<
+  string,
+  ProductSalesClassification | null
+>();
+
+for (const product of productCostRecords ?? []) {
+  const normalizedName = product.name?.trim().toLowerCase();
+
+  if (!normalizedName) {
+    continue;
+  }
+
+  if (productClassificationByName.has(normalizedName)) {
+    // Duplicate product names cannot be matched reliably.
+    productClassificationByName.set(normalizedName, null);
+    continue;
+  }
+
+  productClassificationByName.set(normalizedName, {
+    brand: product.brand?.trim() || "Unknown Brand",
+    category: product.category?.trim() || "Uncategorized",
+  });
 }
 const productCostByName = new Map<
   string,
@@ -60,6 +88,29 @@ for (const product of productCostRecords ?? []) {
       ? null
       : Number(product.unit_cost)
   );
+}
+const productClassificationByShopifyVariantId = new Map<
+  string,
+  ProductSalesClassification | null
+>();
+
+for (const product of productCostRecords ?? []) {
+  const variantId = product.shopify_variant_id?.trim();
+
+  if (!variantId) {
+    continue;
+  }
+
+  if (productClassificationByShopifyVariantId.has(variantId)) {
+    // Duplicate variant IDs cannot be classified reliably.
+    productClassificationByShopifyVariantId.set(variantId, null);
+    continue;
+  }
+
+  productClassificationByShopifyVariantId.set(variantId, {
+    brand: product.brand?.trim() || "Unknown Brand",
+    category: product.category?.trim() || "Uncategorized",
+  });
 }
 const productCostByShopifyVariantId = new Map<
   string,
@@ -219,6 +270,8 @@ console.log(
 type SalesItemSummary = {
   category: string;
   itemName: string;
+  productBrand?: string;
+  productCategory?: string;
   quantity: number;
   totalSales: number;
   source: "Boulevard" | "Shopify";
@@ -247,17 +300,32 @@ for (const item of boulevardItems ?? []) {
   const quantity = Number(item.quantity ?? 0);
   const totalSales = Number(item.current_subtotal ?? 0) / 100;
 const normalizedItemName = itemName.toLowerCase();
+const productClassification =
+  category === "product"
+    ? productClassificationByName.get(normalizedItemName)
+    : null;
 
+const productBrand =
+  category === "product"
+    ? productClassification?.brand ?? "Unknown Brand"
+    : undefined;
+
+const productCategory =
+  category === "product"
+    ? productClassification?.category ?? "Uncategorized"
+    : undefined;
 const unitCost =
   category === "product"
     ? (productCostByName.get(normalizedItemName) ?? null)
     : null;
   const existingItem = salesByItem.find(
-    (entry) =>
-      entry.source === "Boulevard" &&
-      entry.category === category &&
-      entry.itemName === itemName
-  );
+  (entry) =>
+    entry.source === "Boulevard" &&
+    entry.category === category &&
+    entry.itemName === itemName &&
+    entry.productBrand === productBrand &&
+    entry.productCategory === productCategory
+);
 
   if (existingItem) {
   existingItem.quantity += quantity;
@@ -267,6 +335,8 @@ const unitCost =
     source: "Boulevard",
     category,
     itemName,
+    productBrand,
+    productCategory,
     quantity,
     totalSales,
     unitCost,
@@ -503,7 +573,20 @@ for (const order of shopifyOrders ?? []) {
       item.current_quantity ?? item.quantity ?? 0
     );
 const shopifyVariantId = item.shopify_variant_id?.trim();
+const productClassification =
+  category === "product" && shopifyVariantId
+    ? productClassificationByShopifyVariantId.get(shopifyVariantId)
+    : null;
 
+const productBrand =
+  category === "product"
+    ? productClassification?.brand ?? "Unknown Brand"
+    : undefined;
+
+const productCategory =
+  category === "product"
+    ? productClassification?.category ?? "Uncategorized"
+    : undefined;
 const unitCost =
   category === "product" && shopifyVariantId
     ? (productCostByShopifyVariantId.get(shopifyVariantId) ?? null)
@@ -523,11 +606,13 @@ const unitCost =
           : 0;
 
     const existingItem = salesByItem.find(
-      (entry) =>
-        entry.source === "Shopify" &&
-        entry.category === category &&
-        entry.itemName === itemName
-    );
+  (entry) =>
+    entry.source === "Shopify" &&
+    entry.category === category &&
+    entry.itemName === itemName &&
+    entry.productBrand === productBrand &&
+    entry.productCategory === productCategory
+);
 
  if (existingItem) {
   existingItem.quantity += quantity;
@@ -546,14 +631,14 @@ const unitCost =
   }
 } else {
   salesByItem.push({
-    source: "Shopify",
-    category,
-    itemName,
-    quantity,
-    totalSales: itemSales,
-    unitCost,
-    totalCost: itemTotalCost,
-  });
+  source: "Shopify",
+  category,
+  itemName,
+  quantity,
+  totalSales: itemSales,
+  unitCost,
+  totalCost: itemTotalCost,
+});
 }
   }
 }
@@ -602,7 +687,63 @@ const salesCategories = [
   { key: "gratuity", label: "Gratuities" },
   { key: "event", label: "Events" },
 ] as const;
+const productSalesByBrandMap = new Map<string, number>();
 
+for (const item of salesByItem) {
+  if (item.category !== "product") {
+    continue;
+  }
+
+  const brand = item.productBrand || "Unknown Brand";
+
+  productSalesByBrandMap.set(
+    brand,
+    (productSalesByBrandMap.get(brand) ?? 0) + item.totalSales
+  );
+}
+
+const productSalesByBrand = Array.from(
+  productSalesByBrandMap,
+  ([brand, totalSales]) => ({
+    brand,
+    totalSales,
+  })
+).sort((a, b) => b.totalSales - a.totalSales);
+
+const productSalesByBrandTotal = productSalesByBrand.reduce(
+  (sum, item) => sum + item.totalSales,
+  0
+);
+const productSalesByCategoryMap = new Map<string, number>();
+
+for (const item of salesByItem) {
+  if (item.category !== "product") {
+    continue;
+  }
+
+  const productCategory =
+    item.productCategory || "Uncategorized";
+
+  productSalesByCategoryMap.set(
+    productCategory,
+    (productSalesByCategoryMap.get(productCategory) ?? 0) +
+      item.totalSales
+  );
+}
+
+const productSalesByCategory = Array.from(
+  productSalesByCategoryMap,
+  ([category, totalSales]) => ({
+    category,
+    totalSales,
+  })
+).sort((a, b) => b.totalSales - a.totalSales);
+
+const productSalesByCategoryTotal =
+  productSalesByCategory.reduce(
+    (sum, item) => sum + item.totalSales,
+    0
+  );
 const sortedSalesByItem = [...salesByItem].sort((a, b) => {
   if (a.category !== b.category) {
     return a.category.localeCompare(b.category);
@@ -1063,6 +1204,116 @@ const sortedSalesByItem = [...salesByItem].sort((a, b) => {
         </details>
       );
     })}
+  </div>
+</section>
+<section className="mt-8 rounded-2xl border border-[#E8E1D9] bg-white p-6 shadow-sm">
+  <h2 className="text-xl font-semibold text-[#302C2A]">
+    Product Sales by Brand
+  </h2>
+
+  <p className="mt-2 text-sm text-[#6F6966]">
+    Product revenue by brand across Boulevard and Shopify.
+  </p>
+
+  <div className="mt-6 overflow-x-auto">
+    <table className="w-full text-left text-sm">
+      <thead>
+        <tr className="border-b border-[#E8E1D9] text-[#6F6966]">
+          <th className="py-3">Brand</th>
+          <th className="py-3 text-right">Total Sales</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {productSalesByBrand.map((item) => (
+          <tr
+            key={item.brand}
+            className="border-b border-[#F1ECE6]"
+          >
+            <td className="py-3">{item.brand}</td>
+            <td className="py-3 text-right">
+              {item.totalSales.toLocaleString("en-US", {
+                style: "currency",
+                currency: "USD",
+              })}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+
+      <tfoot>
+        <tr className="border-t-2 border-[#E8E1D9] bg-[#FAF8F5] font-semibold">
+          <td className="py-4 pl-2">Grand Total</td>
+          <td className="py-4 pr-2 text-right">
+            {productSalesByBrandTotal.toLocaleString("en-US", {
+              style: "currency",
+              currency: "USD",
+            })}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+
+    {productSalesByBrand.length === 0 && (
+      <p className="py-4 text-sm text-[#908A9B]">
+        No product sales during this date range.
+      </p>
+    )}
+  </div>
+</section>
+<section className="mt-8 rounded-2xl border border-[#E8E1D9] bg-white p-6 shadow-sm">
+  <h2 className="text-xl font-semibold text-[#302C2A]">
+    Product Sales by Category
+  </h2>
+
+  <p className="mt-2 text-sm text-[#6F6966]">
+    Product revenue by category across Boulevard and Shopify.
+  </p>
+
+  <div className="mt-6 overflow-x-auto">
+    <table className="w-full text-left text-sm">
+      <thead>
+        <tr className="border-b border-[#E8E1D9] text-[#6F6966]">
+          <th className="py-3">Category</th>
+          <th className="py-3 text-right">Total Sales</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {productSalesByCategory.map((item) => (
+          <tr
+            key={item.category}
+            className="border-b border-[#F1ECE6]"
+          >
+            <td className="py-3">{item.category}</td>
+            <td className="py-3 text-right">
+              {item.totalSales.toLocaleString("en-US", {
+                style: "currency",
+                currency: "USD",
+              })}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+
+      <tfoot>
+        <tr className="border-t-2 border-[#E8E1D9] bg-[#FAF8F5] font-semibold">
+          <td className="py-4 pl-2">Grand Total</td>
+          <td className="py-4 pr-2 text-right">
+            {productSalesByCategoryTotal.toLocaleString("en-US", {
+              style: "currency",
+              currency: "USD",
+            })}
+          </td>
+        </tr>
+      </tfoot>
+    </table>
+
+    {productSalesByCategory.length === 0 && (
+      <p className="py-4 text-sm text-[#908A9B]">
+        No product sales during this date range.
+      </p>
+    )}
   </div>
 </section>
 <div className="mt-8 grid gap-4 sm:grid-cols-2">
