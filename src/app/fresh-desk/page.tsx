@@ -84,6 +84,22 @@ if (shopifyOrdersError) {
     Manufacturer Batch Research
   </Link>
 )}
+{employeeSession.employee.role === "owner_admin" && (
+  <Link
+    href="/fresh-desk/product-recipes"
+    className="rounded-full border border-[#DAD6DB] bg-[#FFFDFC] px-4 py-2 text-sm font-semibold text-[#5A5553] transition hover:bg-[#F4F0EA]"
+  >
+    Product Recipes
+  </Link>
+)}
+{employeeSession.employee.role === "owner_admin" && (
+  <Link
+    href="/fresh-desk/gift-cards"
+    className="rounded-full border border-[#DAD6DB] bg-[#FFFDFC] px-4 py-2 text-sm font-semibold text-[#5A5553] transition hover:bg-[#F4F0EA]"
+  >
+    Gift Cards
+  </Link>
+)}
   {employeeSession.employee.role === "owner_admin" && (
     <Link
       href="/fresh-desk/employees"
