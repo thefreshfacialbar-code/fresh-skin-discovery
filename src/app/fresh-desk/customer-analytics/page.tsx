@@ -1310,7 +1310,20 @@ const repeatRateIndustryGap =
   >
     Apply Filters
   </button>
-
+<Link
+  href={`/fresh-desk/customer-analytics?startDate=${new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+}).format(new Date())}-01-01&endDate=${new Intl.DateTimeFormat("en-CA", {
+  timeZone: "America/New_York",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+}).format(new Date())}`}
+  className="rounded-lg border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50"
+>
+  Year to Date
+</Link>
   <Link
     href="/fresh-desk/customer-analytics"
     className="px-3 py-2 text-sm text-gray-600 hover:text-gray-900"
@@ -1628,6 +1641,25 @@ ${adjustedHistoricalCLV.toFixed(2)}
     {repeatServiceCustomers} customers with 2+
     visits during the selected period
   </p>
+
+  <div className="mt-4 border-t pt-3">
+    <p className="text-sm text-gray-600">
+      Industry Benchmark:{" "}
+      <span className="font-semibold">
+        {industryRepeatVisitBenchmark.rate}%
+      </span>
+    </p>
+
+    <p className="mt-1 text-xs text-gray-500">
+      {industryRepeatVisitBenchmark.category} ·{" "}
+      {industryRepeatVisitBenchmark.dataYear}
+    </p>
+
+    <p className="mt-1 text-xs text-gray-400">
+      Directional comparison ·{" "}
+      {industryRepeatVisitBenchmark.source}
+    </p>
+  </div>
 </div>
 
   </div>
