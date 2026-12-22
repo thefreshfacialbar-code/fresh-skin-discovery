@@ -33,6 +33,32 @@ export default async function FreshDeskReportsPage() {
         </p>
 
         <section className="mt-10 grid gap-5 md:grid-cols-2">
+
+<Link
+  href="/fresh-desk/customer-analytics"
+  className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6 transition hover:border-[#908A9B] hover:shadow-sm"
+>
+  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#908A9B]">
+    Customer Insights
+  </p>
+
+  <h2
+    className="mt-3 text-2xl"
+    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+  >
+    Customer Analytics
+  </h2>
+
+  <p className="mt-3 text-sm text-[#5A5553]">
+    Explore customer visits, retention, engagement,
+    lifetime value, acquisition costs, and industry benchmarks.
+  </p>
+
+  <p className="mt-5 text-sm font-semibold text-[#6D617C]">
+    View Report →
+  </p>
+</Link>
+
           <Link
             href="/fresh-desk/reports/skin-discovery"
             className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6 transition hover:border-[#908A9B] hover:shadow-sm"
