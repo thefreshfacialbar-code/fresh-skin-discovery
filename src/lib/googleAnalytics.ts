@@ -89,3 +89,44 @@ export async function getWebsiteAnalytics() {
     sessions: Number(row.metricValues?.[1]?.value ?? 0),
   }));
 }
+export async function getWebsiteTrafficSources() {
+  const propertyId = process.env.GA4_PROPERTY_ID;
+
+  if (!propertyId) {
+    throw new Error("GA4_PROPERTY_ID is not configured.");
+  }
+
+  const client = getGoogleAnalyticsClient();
+
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [
+      {
+        startDate: "30daysAgo",
+        endDate: "yesterday",
+      },
+    ],
+    dimensions: [
+      { name: "sessionDefaultChannelGroup" },
+    ],
+    metrics: [
+      { name: "totalUsers" },
+      { name: "sessions" },
+    ],
+    orderBys: [
+      {
+        metric: {
+          metricName: "sessions",
+        },
+        desc: true,
+      },
+    ],
+    limit: 50,
+  });
+
+  return (response.rows ?? []).map((row) => ({
+    channel: row.dimensionValues?.[0]?.value ?? "Unassigned",
+    users: Number(row.metricValues?.[0]?.value ?? 0),
+    sessions: Number(row.metricValues?.[1]?.value ?? 0),
+  }));
+}

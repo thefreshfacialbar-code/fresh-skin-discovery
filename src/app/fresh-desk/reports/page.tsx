@@ -6,8 +6,10 @@ import { requireFreshDeskOwnerAdmin } from "@/lib/requireFreshDeskEmployee";
 import {
   getWebsiteAnalytics,
   getWebsiteTrafficTrends,
+  getWebsiteTrafficSources,
 } from "@/lib/googleAnalytics";
 import WebsiteTrafficTrendsChart from "@/components/WebsiteTrafficTrendsChart";
+import WebsiteTrafficSourcesChart from "@/components/WebsiteTrafficSourcesChart";
 export default async function FreshDeskReportsPage() {
   const employeeSession = await requireFreshDeskOwnerAdmin();
 
@@ -21,6 +23,12 @@ export default async function FreshDeskReportsPage() {
     const websiteTrafficTrends = await getWebsiteTrafficTrends().catch(
     (error) => {
       console.error("Failed to load GA4 website traffic trends:", error);
+      return [];
+    }
+  );
+    const websiteTrafficSources = await getWebsiteTrafficSources().catch(
+    (error) => {
+      console.error("Failed to load GA4 website traffic sources:", error);
       return [];
     }
   );
@@ -96,6 +104,7 @@ export default async function FreshDeskReportsPage() {
     </p>
   )}
     <WebsiteTrafficTrendsChart data={websiteTrafficTrends} />
+    <WebsiteTrafficSourcesChart data={websiteTrafficSources} />
 </section>
         <section className="mt-10 grid gap-5 md:grid-cols-2">
 
