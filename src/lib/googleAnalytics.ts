@@ -1,0 +1,54 @@
+import "server-only";
+
+import { BetaAnalyticsDataClient } from "@google-analytics/data";
+
+function getGoogleAnalyticsClient() {
+  const clientEmail = process.env.GA4_CLIENT_EMAIL;
+  const privateKey = process.env.GA4_PRIVATE_KEY;
+
+  if (!clientEmail || !privateKey) {
+    throw new Error("Google Analytics credentials are not configured.");
+  }
+
+  return new BetaAnalyticsDataClient({
+    credentials: {
+      client_email: clientEmail,
+      private_key: privateKey.replace(/\\n/g, "\n"),
+    },
+  });
+}
+
+export async function getWebsiteAnalytics() {
+  const propertyId = process.env.GA4_PROPERTY_ID;
+
+  if (!propertyId) {
+    throw new Error("GA4_PROPERTY_ID is not configured.");
+  }
+
+  const client = getGoogleAnalyticsClient();
+
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [
+      {
+        startDate: "30daysAgo",
+        endDate: "yesterday",
+      },
+    ],
+    metrics: [
+      { name: "totalUsers" },
+      { name: "sessions" },
+      { name: "engagementRate" },
+      { name: "keyEvents" },
+    ],
+  });
+
+  const values = response.rows?.[0]?.metricValues ?? [];
+
+  return {
+    users: Number(values[0]?.value ?? 0),
+    sessions: Number(values[1]?.value ?? 0),
+    engagementRate: Number(values[2]?.value ?? 0) * 100,
+    keyEvents: Number(values[3]?.value ?? 0),
+  };
+}

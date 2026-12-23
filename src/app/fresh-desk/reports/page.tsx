@@ -3,14 +3,17 @@ import "server-only";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireFreshDeskOwnerAdmin } from "@/lib/requireFreshDeskEmployee";
-
+import { getWebsiteAnalytics } from "@/lib/googleAnalytics";
 export default async function FreshDeskReportsPage() {
   const employeeSession = await requireFreshDeskOwnerAdmin();
 
   if (!employeeSession) {
     redirect("/fresh-desk");
   }
-
+  const websiteAnalytics = await getWebsiteAnalytics().catch((error) => {
+    console.error("Failed to load GA4 website analytics:", error);
+    return null;
+  });
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-10 text-[#302C2A]">
       <div className="mx-auto max-w-6xl">
@@ -31,7 +34,110 @@ export default async function FreshDeskReportsPage() {
         <p className="mt-3 text-[#5A5553]">
           Fresh Desk 360 business activity and performance.
         </p>
+        <section className="mt-10">
+  <h2
+    className="text-2xl"
+    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+  >
+    Website Analytics
+  </h2>
 
+  <p className="mt-2 text-sm text-[#5A5553]">
+    Google Analytics 4 · Previous 30 complete days
+  </p>
+
+  {websiteAnalytics ? (
+    <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {[
+        {
+          label: "Website Users",
+          value: websiteAnalytics.users.toLocaleString(),
+        },
+        {
+          label: "Sessions",
+          value: websiteAnalytics.sessions.toLocaleString(),
+        },
+        {
+          label: "Engagement Rate",
+          value: `${websiteAnalytics.engagementRate.toFixed(1)}%`,
+        },
+        {
+          label: "Key Events",
+          value: websiteAnalytics.keyEvents.toLocaleString(),
+        },
+      ].map((metric) => (
+        <div
+          key={metric.label}
+          className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6"
+        >
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#908A9B]">
+            {metric.label}
+          </p>
+
+          <p className="mt-3 text-3xl font-semibold">
+            {metric.value}
+          </p>
+        </div>
+      ))}
+    </div>
+  ) : (
+    <p className="mt-5 text-sm text-[#8B5555]">
+      Website analytics are temporarily unavailable.
+    </p>
+  )}
+</section>
+        <section className="mt-10">
+          <h2
+            className="text-2xl"
+            style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+          >
+            Website Analytics
+          </h2>
+
+          <p className="mt-2 text-sm text-[#5A5553]">
+            Google Analytics 4 · Previous 30 complete days
+          </p>
+
+          {websiteAnalytics ? (
+            <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {[
+                {
+                  label: "Website Users",
+                  value: websiteAnalytics.users.toLocaleString(),
+                },
+                {
+                  label: "Sessions",
+                  value: websiteAnalytics.sessions.toLocaleString(),
+                },
+                {
+                  label: "Engagement Rate",
+                  value: `${websiteAnalytics.engagementRate.toFixed(1)}%`,
+                },
+                {
+                  label: "Key Events",
+                  value: websiteAnalytics.keyEvents.toLocaleString(),
+                },
+              ].map((metric) => (
+                <div
+                  key={metric.label}
+                  className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6"
+                >
+                  <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#908A9B]">
+                    {metric.label}
+                  </p>
+
+                  <p className="mt-3 text-3xl font-semibold">
+                    {metric.value}
+                  </p>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p className="mt-5 text-sm text-[#8B5555]">
+              Website analytics are temporarily unavailable.
+            </p>
+          )}
+        </section>
         <section className="mt-10 grid gap-5 md:grid-cols-2">
 
 <Link
