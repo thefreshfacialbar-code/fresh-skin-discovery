@@ -3,7 +3,11 @@ import "server-only";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireFreshDeskOwnerAdmin } from "@/lib/requireFreshDeskEmployee";
-import { getWebsiteAnalytics } from "@/lib/googleAnalytics";
+import {
+  getWebsiteAnalytics,
+  getWebsiteTrafficTrends,
+} from "@/lib/googleAnalytics";
+import WebsiteTrafficTrendsChart from "@/components/WebsiteTrafficTrendsChart";
 export default async function FreshDeskReportsPage() {
   const employeeSession = await requireFreshDeskOwnerAdmin();
 
@@ -14,6 +18,12 @@ export default async function FreshDeskReportsPage() {
     console.error("Failed to load GA4 website analytics:", error);
     return null;
   });
+    const websiteTrafficTrends = await getWebsiteTrafficTrends().catch(
+    (error) => {
+      console.error("Failed to load GA4 website traffic trends:", error);
+      return [];
+    }
+  );
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-10 text-[#302C2A]">
       <div className="mx-auto max-w-6xl">
@@ -85,6 +95,7 @@ export default async function FreshDeskReportsPage() {
       Website analytics are temporarily unavailable.
     </p>
   )}
+    <WebsiteTrafficTrendsChart data={websiteTrafficTrends} />
 </section>
         <section className="mt-10 grid gap-5 md:grid-cols-2">
 
