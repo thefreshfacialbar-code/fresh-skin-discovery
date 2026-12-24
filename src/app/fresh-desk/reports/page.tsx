@@ -70,12 +70,16 @@ export default async function FreshDeskReportsPage() {
   <p className="mt-2 text-sm text-[#5A5553]">
     Google Analytics 4 · Previous 30 complete days
   </p>
-
+<p className="mt-2 text-xs text-slate-500">
+  Users are unique within each reporting period or category.
+  Adding daily users or users across traffic sources may exceed
+  the overall 30-day unique-user total.
+</p>
   {websiteAnalytics ? (
     <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {[
         {
-          label: "Website Users",
+          label: "30-Day Unique Users",
           value: websiteAnalytics.users.toLocaleString(),
         },
         {
