@@ -1,7 +1,36 @@
 import "server-only";
 
 import { BetaAnalyticsDataClient } from "@google-analytics/data";
+export type AnalyticsSite =
+  | "main-website"
+  | "skin-discovery"
+  | "fresh-desk";
 
+const ANALYTICS_HOSTNAMES: Record<AnalyticsSite, string[]> = {
+  "main-website": [
+    "www.thefreshfacialbar.com",
+    "thefreshfacialbar.com",
+  ],
+  "skin-discovery": [
+    "discovery.thefreshfacialbar.com",
+  ],
+  "fresh-desk": [
+    "freshdesk.thefreshfacialbar.com",
+  ],
+};
+function getHostnameFilter(site: AnalyticsSite) {
+  const hostnames = ANALYTICS_HOSTNAMES[site];
+
+  return {
+    filter: {
+      fieldName: "hostName",
+      inListFilter: {
+        values: hostnames,
+        caseSensitive: false,
+      },
+    },
+  };
+}
 function getGoogleAnalyticsClient() {
   const clientEmail = process.env.GA4_CLIENT_EMAIL;
   const privateKey = process.env.GA4_PRIVATE_KEY;
@@ -29,6 +58,7 @@ export async function getWebsiteAnalytics() {
 
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
+    dimensionFilter: getHostnameFilter("main-website"),
     dateRanges: [
       {
         startDate: "30daysAgo",
@@ -62,6 +92,7 @@ export async function getWebsiteAnalytics() {
 
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
+    dimensionFilter: getHostnameFilter("main-website"),
     dateRanges: [
       {
         startDate: "30daysAgo",
@@ -100,6 +131,7 @@ export async function getWebsiteTrafficSources() {
 
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
+    dimensionFilter: getHostnameFilter("main-website"),
     dateRanges: [
       {
         startDate: "30daysAgo",
@@ -141,6 +173,7 @@ export async function getTopWebsitePages() {
 
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
+    dimensionFilter: getHostnameFilter("main-website"),
     dateRanges: [
       {
         startDate: "30daysAgo",
