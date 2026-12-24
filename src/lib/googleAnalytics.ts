@@ -130,3 +130,50 @@ export async function getWebsiteTrafficSources() {
     sessions: Number(row.metricValues?.[1]?.value ?? 0),
   }));
 }
+export async function getTopWebsitePages() {
+  const propertyId = process.env.GA4_PROPERTY_ID;
+
+  if (!propertyId) {
+    throw new Error("GA4_PROPERTY_ID is not configured.");
+  }
+
+  const client = getGoogleAnalyticsClient();
+
+  const [response] = await client.runReport({
+    property: `properties/${propertyId}`,
+    dateRanges: [
+      {
+        startDate: "30daysAgo",
+        endDate: "yesterday",
+      },
+    ],
+    dimensions: [{ name: "pagePath" }],
+    metrics: [
+      { name: "screenPageViews" },
+      { name: "totalUsers" },
+      { name: "userEngagementDuration" },
+    ],
+    orderBys: [
+      {
+        metric: { metricName: "screenPageViews" },
+        desc: true,
+      },
+    ],
+    limit: 20,
+  });
+
+  return (response.rows ?? []).map((row) => {
+    const users = Number(row.metricValues?.[1]?.value ?? 0);
+    const engagementSeconds = Number(
+      row.metricValues?.[2]?.value ?? 0
+    );
+
+    return {
+      page: row.dimensionValues?.[0]?.value ?? "/",
+      views: Number(row.metricValues?.[0]?.value ?? 0),
+      users,
+      averageEngagementSeconds:
+        users > 0 ? engagementSeconds / users : 0,
+    };
+  });
+}

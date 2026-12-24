@@ -7,9 +7,12 @@ import {
   getWebsiteAnalytics,
   getWebsiteTrafficTrends,
   getWebsiteTrafficSources,
+  getTopWebsitePages,
 } from "@/lib/googleAnalytics";
+
 import WebsiteTrafficTrendsChart from "@/components/WebsiteTrafficTrendsChart";
 import WebsiteTrafficSourcesChart from "@/components/WebsiteTrafficSourcesChart";
+import TopWebsitePagesTable from "@/components/TopWebsitePagesTable";
 export default async function FreshDeskReportsPage() {
   const employeeSession = await requireFreshDeskOwnerAdmin();
 
@@ -32,6 +35,10 @@ export default async function FreshDeskReportsPage() {
       return [];
     }
   );
+  const topWebsitePages = await getTopWebsitePages().catch((error) => {
+  console.error("Failed to load GA4 top website pages:", error);
+  return [];
+});
   return (
     <main className="min-h-screen bg-[#FAF7F1] px-6 py-10 text-[#302C2A]">
       <div className="mx-auto max-w-6xl">
@@ -105,6 +112,7 @@ export default async function FreshDeskReportsPage() {
   )}
     <WebsiteTrafficTrendsChart data={websiteTrafficTrends} />
     <WebsiteTrafficSourcesChart data={websiteTrafficSources} />
+<TopWebsitePagesTable data={topWebsitePages} />
 </section>
         <section className="mt-10 grid gap-5 md:grid-cols-2">
 
