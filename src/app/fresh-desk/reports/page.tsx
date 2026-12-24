@@ -23,20 +23,47 @@ export default async function FreshDeskReportsPage() {
     console.error("Failed to load GA4 website analytics:", error);
     return null;
   });
+  const skinDiscoveryAnalytics = await getWebsiteAnalytics(
+  "skin-discovery"
+).catch((error) => {
+  console.error("Failed to load GA4 Skin Discovery analytics:", error);
+  return null;
+});
     const websiteTrafficTrends = await getWebsiteTrafficTrends().catch(
     (error) => {
       console.error("Failed to load GA4 website traffic trends:", error);
       return [];
     }
   );
+  const skinDiscoveryTrafficTrends = await getWebsiteTrafficTrends(
+  "skin-discovery"
+).catch((error) => {
+  console.error("Failed to load GA4 Skin Discovery traffic trends:", error);
+  return [];
+});
     const websiteTrafficSources = await getWebsiteTrafficSources().catch(
     (error) => {
       console.error("Failed to load GA4 website traffic sources:", error);
       return [];
     }
   );
+  const skinDiscoveryTrafficSources = await getWebsiteTrafficSources(
+  "skin-discovery"
+).catch((error) => {
+  console.error(
+    "Failed to load GA4 Skin Discovery traffic sources:",
+    error
+  );
+  return [];
+});
   const topWebsitePages = await getTopWebsitePages().catch((error) => {
   console.error("Failed to load GA4 top website pages:", error);
+  return [];
+});
+const topSkinDiscoveryPages = await getTopWebsitePages(
+  "skin-discovery"
+).catch((error) => {
+  console.error("Failed to load GA4 Skin Discovery top pages:", error);
   return [];
 });
   return (
@@ -59,7 +86,47 @@ export default async function FreshDeskReportsPage() {
         <p className="mt-3 text-[#5A5553]">
           Fresh Desk 360 business activity and performance.
         </p>
-        <section className="mt-10">
+        <section className="mt-10 grid gap-5 md:grid-cols-3">
+  {[
+    {
+      title: "Website Analytics",
+      description: "Website visitors, traffic sources, and popular pages.",
+      href: "#website-analytics",
+    },
+    {
+      title: "Fresh Desk Analytics",
+      description: "Customer insights, retention, and business performance.",
+      href: "#fresh-desk-analytics",
+    },
+    {
+      title: "Skin Discovery Analytics",
+      description: "Discovery engagement, activity, and conversion.",
+      href: "#skin-discovery-analytics",
+    },
+  ].map((report) => (
+    <a
+      key={report.href}
+      href={report.href}
+      className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6 transition hover:border-[#908A9B] hover:shadow-sm"
+    >
+      <h2
+        className="text-xl"
+        style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+      >
+        {report.title}
+      </h2>
+
+      <p className="mt-3 text-sm text-[#5A5553]">
+        {report.description}
+      </p>
+
+      <p className="mt-5 text-sm font-semibold text-[#6D617C]">
+        Go to Analytics ↓
+      </p>
+    </a>
+  ))}
+</section>
+        <section id="website-analytics" className="mt-10 scroll-mt-8">
   <h2
     className="text-2xl"
     style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
@@ -118,7 +185,18 @@ export default async function FreshDeskReportsPage() {
     <WebsiteTrafficSourcesChart data={websiteTrafficSources} />
 <TopWebsitePagesTable data={topWebsitePages} />
 </section>
-        <section className="mt-10 grid gap-5 md:grid-cols-2">
+       <section
+  id="fresh-desk-analytics"
+  className="mt-10 scroll-mt-8"
+>
+  <h2
+    className="text-2xl"
+    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+  >
+    Fresh Desk Analytics
+  </h2>
+
+  <div className="mt-5 grid gap-5 md:grid-cols-2">
 
 <Link
   href="/fresh-desk/customer-analytics"
@@ -145,7 +223,93 @@ export default async function FreshDeskReportsPage() {
   </p>
 </Link>
 
-          <Link
+          
+<Link
+  href="/fresh-desk/sales"
+  className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6 transition hover:border-[#908A9B] hover:shadow-sm"
+>
+  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#908A9B]">
+    Business Performance
+  </p>
+
+  <h2
+    className="mt-3 text-2xl"
+    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+  >
+    Sales Summary
+  </h2>
+
+  <p className="mt-3 text-sm text-[#5A5553]">
+    View combined Boulevard and Shopify sales, including services,
+    products, memberships, gift cards, gratuities, and events.
+    Filter by date or select a reporting period.
+  </p>
+
+  <p className="mt-5 text-sm font-semibold text-[#6D617C]">
+    View Report →
+  </p>
+</Link>
+          </div>
+</section>
+<section
+  id="skin-discovery-analytics"
+  className="mt-12 scroll-mt-8"
+>
+  <h2
+    className="text-2xl"
+    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
+  >
+    Skin Discovery Analytics
+  </h2>
+
+  <p className="mt-2 text-sm text-[#5A5553]">
+    Explore Skin Discovery website engagement, completed discoveries,
+    and customer conversions.
+  </p>
+  {skinDiscoveryAnalytics ? (
+  <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+    {[
+      {
+        label: "30-Day Unique Users",
+        value: skinDiscoveryAnalytics.users.toLocaleString(),
+      },
+      {
+        label: "Sessions",
+        value: skinDiscoveryAnalytics.sessions.toLocaleString(),
+      },
+      {
+        label: "Engagement Rate",
+        value: `${skinDiscoveryAnalytics.engagementRate.toFixed(1)}%`,
+      },
+      {
+        label: "Key Events",
+        value: skinDiscoveryAnalytics.keyEvents.toLocaleString(),
+      },
+    ].map((metric) => (
+      <div
+        key={metric.label}
+        className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6"
+      >
+        <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[#908A9B]">
+          {metric.label}
+        </p>
+        <p className="mt-3 text-3xl font-semibold">
+          {metric.value}
+        </p>
+      </div>
+    ))}
+    </div>
+) : (
+  <p className="mt-5 text-sm text-[#8B5555]">
+    Skin Discovery analytics are temporarily unavailable.
+  </p>
+)}
+
+<WebsiteTrafficTrendsChart data={skinDiscoveryTrafficTrends} />
+<WebsiteTrafficSourcesChart data={skinDiscoveryTrafficSources} />
+<TopWebsitePagesTable data={topSkinDiscoveryPages} />
+  <div className="mt-5 grid gap-5 md:grid-cols-2">
+  <Link
             href="/fresh-desk/reports/skin-discovery"
             className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6 transition hover:border-[#908A9B] hover:shadow-sm"
           >
@@ -193,32 +357,8 @@ export default async function FreshDeskReportsPage() {
     View Report →
   </p>
 </Link>
-<Link
-  href="/fresh-desk/sales"
-  className="rounded-2xl border border-[#DAD6DB] bg-[#FFFDFC] p-6 transition hover:border-[#908A9B] hover:shadow-sm"
->
-  <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#908A9B]">
-    Business Performance
-  </p>
-
-  <h2
-    className="mt-3 text-2xl"
-    style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
-  >
-    Sales Summary
-  </h2>
-
-  <p className="mt-3 text-sm text-[#5A5553]">
-    View combined Boulevard and Shopify sales, including services,
-    products, memberships, gift cards, gratuities, and events.
-    Filter by date or select a reporting period.
-  </p>
-
-  <p className="mt-5 text-sm font-semibold text-[#6D617C]">
-    View Report →
-  </p>
-</Link>
-        </section>
+</div>
+</section>
       </div>
     </main>
   );
