@@ -18,7 +18,7 @@ const ANALYTICS_HOSTNAMES: Record<AnalyticsSite, string[]> = {
 function getHostnameFilter(site: AnalyticsSite) {
   const hostnames = ANALYTICS_HOSTNAMES[site];
 
-  return {
+  const hostnameFilter = {
     filter: {
       fieldName: "hostName",
       inListFilter: {
@@ -27,6 +27,30 @@ function getHostnameFilter(site: AnalyticsSite) {
       },
     },
   };
+
+  if (site === "skin-discovery") {
+    return {
+      andGroup: {
+        expressions: [
+          hostnameFilter,
+          {
+            notExpression: {
+              filter: {
+                fieldName: "pagePath",
+                stringFilter: {
+                  matchType: "BEGINS_WITH" as const,
+                  value: "/fresh-desk",
+                  caseSensitive: false,
+                },
+              },
+            },
+          },
+        ],
+      },
+    };
+  }
+
+  return hostnameFilter;
 }
 function getGoogleAnalyticsClient() {
   const clientEmail = process.env.GA4_CLIENT_EMAIL;
