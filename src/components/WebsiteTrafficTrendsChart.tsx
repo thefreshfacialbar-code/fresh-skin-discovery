@@ -19,6 +19,7 @@ type WebsiteTrafficDay = {
 
 type WebsiteTrafficTrendsChartProps = {
   data: WebsiteTrafficDay[];
+  days: 7 | 30 | 90;
 };
 
 function formatDate(value: string) {
@@ -34,6 +35,7 @@ function formatDate(value: string) {
 
 export default function WebsiteTrafficTrendsChart({
   data,
+  days,
 }: WebsiteTrafficTrendsChartProps) {
   if (data.length === 0) {
     return (
@@ -54,9 +56,9 @@ export default function WebsiteTrafficTrendsChart({
         Website Traffic Trends
       </h3>
 
-      <p className="mt-1 text-sm text-[#5A5553]">
-        Daily website users and sessions · Previous 30 complete days
-      </p>
+     <p className="mt-1 text-sm text-[#5A5553]">
+  Daily website users and sessions · Previous {days} complete days
+</p>
 
       <div className="mt-6 h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">

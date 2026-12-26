@@ -18,9 +18,13 @@ type TrafficSource = {
 
 type Props = {
   data: TrafficSource[];
+  days: 7 | 30 | 90;
 };
 
-export default function WebsiteTrafficSourcesChart({ data }: Props) {
+export default function WebsiteTrafficSourcesChart({
+  data,
+  days,
+}: Props) {
   if (data.length === 0) {
     return (
       <p className="mt-5 text-sm text-[#5A5553]">
@@ -43,8 +47,8 @@ export default function WebsiteTrafficSourcesChart({ data }: Props) {
       </h3>
 
       <p className="mt-1 text-sm text-[#5A5553]">
-        How visitors find your website · Previous 30 complete days
-      </p>
+  How visitors find your website · Previous {days} complete days
+</p>
 
       <div className="mt-6 h-80 w-full">
         <ResponsiveContainer width="100%" height="100%">

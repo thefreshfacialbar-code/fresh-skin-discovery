@@ -7,6 +7,7 @@ type WebsitePage = {
 
 type Props = {
   data: WebsitePage[];
+  days: 7 | 30 | 90;
 };
 
 function formatEngagementTime(seconds: number) {
@@ -17,7 +18,10 @@ function formatEngagementTime(seconds: number) {
   return `${minutes}m ${remainingSeconds.toString().padStart(2, "0")}s`;
 }
 
-export default function TopWebsitePagesTable({ data }: Props) {
+export default function TopWebsitePagesTable({
+  data,
+  days,
+}: Props) {
   if (data.length === 0) {
     return (
       <p className="mt-5 text-sm text-[#5A5553]">
@@ -33,8 +37,8 @@ export default function TopWebsitePagesTable({ data }: Props) {
       </h3>
 
       <p className="mt-1 text-sm text-[#5A5553]">
-        Most visited pages · Previous 30 complete days
-      </p>
+  Most visited pages · Previous {days} complete days
+</p>
 
       <div className="mt-6 overflow-x-auto">
         <table className="w-full text-left text-sm">

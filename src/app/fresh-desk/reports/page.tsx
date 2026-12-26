@@ -173,13 +173,13 @@ const topSkinDiscoveryPages = await getTopWebsitePages("skin-discovery", days).c
 <p className="mt-2 text-xs text-slate-500">
   Users are unique within each reporting period or category.
   Adding daily users or users across traffic sources may exceed
-  the overall 30-day unique-user total.
+  the overall {days}-day unique-user total.
 </p>
   {websiteAnalytics ? (
     <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {[
         {
-          label: "30-Day Unique Users",
+          label: `${days}-Day Unique Users`,
           value: websiteAnalytics.users.toLocaleString(),
         },
         {
@@ -214,9 +214,9 @@ const topSkinDiscoveryPages = await getTopWebsitePages("skin-discovery", days).c
       Website analytics are temporarily unavailable.
     </p>
   )}
-    <WebsiteTrafficTrendsChart data={websiteTrafficTrends} />
-    <WebsiteTrafficSourcesChart data={websiteTrafficSources} />
-<TopWebsitePagesTable data={topWebsitePages} />
+    <WebsiteTrafficTrendsChart data={websiteTrafficTrends}days={days} />
+    <WebsiteTrafficSourcesChart data={websiteTrafficSources}days={days} />
+<TopWebsitePagesTable data={topWebsitePages}days={days}/>
 </section>
        <section
   id="fresh-desk-analytics"
@@ -310,7 +310,7 @@ const topSkinDiscoveryPages = await getTopWebsitePages("skin-discovery", days).c
   <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     {[
       {
-        label: "30-Day Unique Users",
+        label: `${days}-Day Unique Users`,
         value: skinDiscoveryAnalytics.users.toLocaleString(),
       },
       {
@@ -345,9 +345,9 @@ const topSkinDiscoveryPages = await getTopWebsitePages("skin-discovery", days).c
   </p>
 )}
 
-<WebsiteTrafficTrendsChart data={skinDiscoveryTrafficTrends} />
-<WebsiteTrafficSourcesChart data={skinDiscoveryTrafficSources} />
-<TopWebsitePagesTable data={topSkinDiscoveryPages} />
+<WebsiteTrafficTrendsChart data={skinDiscoveryTrafficTrends}days={days} />
+<WebsiteTrafficSourcesChart data={skinDiscoveryTrafficSources}days={days} />
+<TopWebsitePagesTable data={topSkinDiscoveryPages}days={days} />
   <div className="mt-5 grid gap-5 md:grid-cols-2">
   <Link
             href="/fresh-desk/reports/skin-discovery"
