@@ -93,6 +93,9 @@ if (shopifyOrdersError) {
   </Link>
 )}
 {employeeSession.employee.role === "owner_admin" && (
+     <Link href="/fresh-desk/marketing" className="rounded-full border border-[#DAD6DB] bg-[#FFFDFC] px-4 py-2 text-sm font-semibold text-[#5A5553] transition hover:bg-[#F4F0EA]">Marketing</Link>
+   )}
+{employeeSession.employee.role === "owner_admin" && (
   <Link
     href="/fresh-desk/gift-cards"
     className="rounded-full border border-[#DAD6DB] bg-[#FFFDFC] px-4 py-2 text-sm font-semibold text-[#5A5553] transition hover:bg-[#F4F0EA]"
