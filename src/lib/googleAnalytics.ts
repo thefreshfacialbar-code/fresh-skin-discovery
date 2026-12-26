@@ -4,7 +4,16 @@ import { BetaAnalyticsDataClient } from "@google-analytics/data";
 export type AnalyticsSite =
   | "main-website"
   | "skin-discovery"
+export type AnalyticsDateRange = 7 | 30 | 90;
 
+function getAnalyticsDateRange(days: AnalyticsDateRange) {
+  return [
+    {
+      startDate: `${days}daysAgo`,
+      endDate: "yesterday",
+    },
+  ];
+}
 const ANALYTICS_HOSTNAMES: Record<AnalyticsSite, string[]> = {
   "main-website": [
     "www.thefreshfacialbar.com",
@@ -69,7 +78,8 @@ function getGoogleAnalyticsClient() {
 }
 
 export async function getWebsiteAnalytics(
-  site: AnalyticsSite = "main-website"
+  site: AnalyticsSite = "main-website",
+  days: AnalyticsDateRange = 30
 ) {
   const propertyId = process.env.GA4_PROPERTY_ID;
 
@@ -82,12 +92,7 @@ export async function getWebsiteAnalytics(
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
     dimensionFilter: getHostnameFilter(site),
-    dateRanges: [
-      {
-        startDate: "30daysAgo",
-        endDate: "yesterday",
-      },
-    ],
+  dateRanges: getAnalyticsDateRange(days),
     metrics: [
       { name: "totalUsers" },
       { name: "sessions" },
@@ -104,8 +109,9 @@ export async function getWebsiteAnalytics(
     engagementRate: Number(values[2]?.value ?? 0) * 100,
     keyEvents: Number(values[3]?.value ?? 0),
   };}
-  export async function getWebsiteTrafficTrends(
-  site: AnalyticsSite = "main-website"
+export async function getWebsiteTrafficTrends(
+  site: AnalyticsSite = "main-website",
+  days: AnalyticsDateRange = 30
 ) {
   const propertyId = process.env.GA4_PROPERTY_ID;
 
@@ -118,12 +124,7 @@ export async function getWebsiteAnalytics(
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
     dimensionFilter: getHostnameFilter(site),
-    dateRanges: [
-      {
-        startDate: "30daysAgo",
-        endDate: "yesterday",
-      },
-    ],
+   dateRanges: getAnalyticsDateRange(days),
     dimensions: [{ name: "date" }],
     metrics: [
       { name: "totalUsers" },
@@ -146,7 +147,8 @@ export async function getWebsiteAnalytics(
   }));
 }
 export async function getWebsiteTrafficSources(
-  site: AnalyticsSite = "main-website"
+  site: AnalyticsSite = "main-website",
+  days: AnalyticsDateRange = 30
 ) {
   const propertyId = process.env.GA4_PROPERTY_ID;
 
@@ -159,12 +161,7 @@ export async function getWebsiteTrafficSources(
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
     dimensionFilter: getHostnameFilter(site),
-    dateRanges: [
-      {
-        startDate: "30daysAgo",
-        endDate: "yesterday",
-      },
-    ],
+   dateRanges: getAnalyticsDateRange(days),
     dimensions: [
       { name: "sessionDefaultChannelGroup" },
     ],
@@ -190,7 +187,8 @@ export async function getWebsiteTrafficSources(
   }));
 }
 export async function getTopWebsitePages(
-  site: AnalyticsSite = "main-website"
+  site: AnalyticsSite = "main-website",
+  days: AnalyticsDateRange = 30
 ) {
   const propertyId = process.env.GA4_PROPERTY_ID;
 
@@ -203,12 +201,7 @@ export async function getTopWebsitePages(
   const [response] = await client.runReport({
     property: `properties/${propertyId}`,
     dimensionFilter: getHostnameFilter(site),
-    dateRanges: [
-      {
-        startDate: "30daysAgo",
-        endDate: "yesterday",
-      },
-    ],
+   dateRanges: getAnalyticsDateRange(days),
     dimensions: [{ name: "pagePath" }],
     metrics: [
       { name: "screenPageViews" },

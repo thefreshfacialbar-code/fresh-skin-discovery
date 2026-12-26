@@ -13,56 +13,65 @@ import {
 import WebsiteTrafficTrendsChart from "@/components/WebsiteTrafficTrendsChart";
 import WebsiteTrafficSourcesChart from "@/components/WebsiteTrafficSourcesChart";
 import TopWebsitePagesTable from "@/components/TopWebsitePagesTable";
-export default async function FreshDeskReportsPage() {
+type ReportsPageProps = {
+  searchParams: Promise<{
+    days?: string;
+  }>;
+};
+
+export default async function FreshDeskReportsPage({
+  searchParams,
+}: ReportsPageProps) {
+  const { days: requestedDays } = await searchParams;
+
+  const days: 7 | 30 | 90 =
+    requestedDays === "7"
+      ? 7
+      : requestedDays === "90"
+        ? 90
+        : 30;
   const employeeSession = await requireFreshDeskOwnerAdmin();
 
   if (!employeeSession) {
     redirect("/fresh-desk");
   }
-  const websiteAnalytics = await getWebsiteAnalytics().catch((error) => {
+  const websiteAnalytics = await getWebsiteAnalytics("main-website", days).catch((error) => {
     console.error("Failed to load GA4 website analytics:", error);
     return null;
   });
-  const skinDiscoveryAnalytics = await getWebsiteAnalytics(
-  "skin-discovery"
-).catch((error) => {
+  const skinDiscoveryAnalytics = await getWebsiteAnalytics("skin-discovery", days)
+.catch((error) => {
   console.error("Failed to load GA4 Skin Discovery analytics:", error);
   return null;
 });
-    const websiteTrafficTrends = await getWebsiteTrafficTrends().catch(
+    const websiteTrafficTrends = await getWebsiteTrafficTrends("main-website", days).catch(
     (error) => {
       console.error("Failed to load GA4 website traffic trends:", error);
       return [];
     }
   );
-  const skinDiscoveryTrafficTrends = await getWebsiteTrafficTrends(
-  "skin-discovery"
-).catch((error) => {
+  const skinDiscoveryTrafficTrends = await getWebsiteTrafficTrends("skin-discovery", days).catch((error) => {
   console.error("Failed to load GA4 Skin Discovery traffic trends:", error);
   return [];
 });
-    const websiteTrafficSources = await getWebsiteTrafficSources().catch(
+    const websiteTrafficSources = await getWebsiteTrafficSources("main-website", days).catch(
     (error) => {
       console.error("Failed to load GA4 website traffic sources:", error);
       return [];
     }
   );
-  const skinDiscoveryTrafficSources = await getWebsiteTrafficSources(
-  "skin-discovery"
-).catch((error) => {
+  const skinDiscoveryTrafficSources = await getWebsiteTrafficSources("skin-discovery", days).catch((error) => {
   console.error(
     "Failed to load GA4 Skin Discovery traffic sources:",
     error
   );
   return [];
 });
-  const topWebsitePages = await getTopWebsitePages().catch((error) => {
+  const topWebsitePages = await getTopWebsitePages("main-website", days).catch((error) => {
   console.error("Failed to load GA4 top website pages:", error);
   return [];
 });
-const topSkinDiscoveryPages = await getTopWebsitePages(
-  "skin-discovery"
-).catch((error) => {
+const topSkinDiscoveryPages = await getTopWebsitePages("skin-discovery", days).catch((error) => {
   console.error("Failed to load GA4 Skin Discovery top pages:", error);
   return [];
 });
@@ -86,24 +95,46 @@ const topSkinDiscoveryPages = await getTopWebsitePages(
         <p className="mt-3 text-[#5A5553]">
           Fresh Desk 360 business activity and performance.
         </p>
+        <div className="mt-6 flex flex-wrap items-center gap-3">
+  <span className="text-sm font-semibold text-[#5A5553]">
+    GA4 Reporting Period:
+  </span>
+
+  {[7, 30, 90].map((option) => (
+    <Link
+      key={option}
+      href={`/fresh-desk/reports?days=${option}`}
+      className={`rounded-full border px-4 py-2 text-sm font-semibold transition ${
+        days === option
+          ? "border-[#6D617C] bg-[#6D617C] text-white"
+          : "border-[#DAD6DB] bg-[#FFFDFC] text-[#5A5553] hover:border-[#908A9B]"
+      }`}
+    >
+      Last {option} Days
+    </Link>
+  ))}
+</div>
         <section className="mt-10 grid gap-5 md:grid-cols-3">
   {[
-    {
-      title: "Website Analytics",
-      description: "Website visitors, traffic sources, and popular pages.",
-      href: "#website-analytics",
-    },
-    {
-      title: "Fresh Desk Analytics",
-      description: "Customer insights, retention, and business performance.",
-      href: "#fresh-desk-analytics",
-    },
-    {
-      title: "Skin Discovery Analytics",
-      description: "Discovery engagement, activity, and conversion.",
-      href: "#skin-discovery-analytics",
-    },
-  ].map((report) => (
+  {
+    title: "Fresh Facial Bar Website",
+    description:
+      "Understand how visitors find and engage with thefreshfacialbar.com, including traffic sources and popular pages.",
+    href: "#website-analytics",
+  },
+  {
+    title: "Fresh Desk Business Analytics",
+    description:
+      "Explore customer retention, visit frequency, sales performance, and business trends.",
+    href: "#fresh-desk-analytics",
+  },
+  {
+    title: "Skin Discovery Analytics",
+    description:
+      "Explore Discovery website engagement, completed consultations, and customer conversions.",
+    href: "#skin-discovery-analytics",
+  },
+].map((report) => (
     <a
       key={report.href}
       href={report.href}
@@ -131,12 +162,14 @@ const topSkinDiscoveryPages = await getTopWebsitePages(
     className="text-2xl"
     style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
   >
-    Website Analytics
+    Fresh Facial Bar Website Analytics
   </h2>
 
   <p className="mt-2 text-sm text-[#5A5553]">
-    Google Analytics 4 · Previous 30 complete days
-  </p>
+  Visitor traffic and engagement for thefreshfacialbar.com.
+  Includes website visitors, traffic sources, and popular pages.
+  Data from Google Analytics 4 · Previous {days} complete days.
+</p>
 <p className="mt-2 text-xs text-slate-500">
   Users are unique within each reporting period or category.
   Adding daily users or users across traffic sources may exceed
@@ -193,9 +226,13 @@ const topSkinDiscoveryPages = await getTopWebsitePages(
     className="text-2xl"
     style={{ fontFamily: "Georgia, 'Times New Roman', serif" }}
   >
-    Fresh Desk Analytics
+    Fresh Desk Business Analytics
   </h2>
-
+<p className="mt-2 text-sm text-[#5A5553]">
+  Analyze Fresh Facial Bar business performance using customer,
+  appointment, and sales information from Boulevard and Shopify.
+  Explore customer retention, visit frequency, and revenue trends.
+</p>
   <div className="mt-5 grid gap-5 md:grid-cols-2">
 
 <Link
@@ -263,9 +300,12 @@ const topSkinDiscoveryPages = await getTopWebsitePages(
   </h2>
 
   <p className="mt-2 text-sm text-[#5A5553]">
-    Explore Skin Discovery website engagement, completed discoveries,
-    and customer conversions.
-  </p>
+  Understand how visitors interact with the Skin Discovery
+  experience at discovery.thefreshfacialbar.com. Review visitor
+  traffic, engagement, and popular pages using Google Analytics 4,
+  then explore completed consultations and customer conversions
+  using Fresh Desk business data.
+</p>
   {skinDiscoveryAnalytics ? (
   <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
     {[
