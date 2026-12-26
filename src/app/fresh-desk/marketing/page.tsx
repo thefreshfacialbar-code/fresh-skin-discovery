@@ -30,6 +30,7 @@ export default async function MarketingPage() {
       <Link href="/fresh-desk" className="text-sm font-semibold text-[#6D617C]">← Fresh 360</Link>
       <h1 className="mt-6 text-4xl" style={{fontFamily:"Georgia, 'Times New Roman', serif"}}>Marketing Hub</h1>
       <p className="mt-2 text-[#5A5553]">Plan campaigns, schedule marketing activities, and create trackable links.</p>
+      <Link href="/fresh-desk/marketing/planner" className="mt-5 inline-block rounded-full bg-[#6D617C] px-5 py-2 text-sm font-semibold text-white">Open Marketing Planner</Link>
       <MarketingHubClient campaigns={(campaignResult.data || []) as MarketingCampaign[]}
         activities={(activityResult.data || []) as MarketingActivity[]} />
     </div>
