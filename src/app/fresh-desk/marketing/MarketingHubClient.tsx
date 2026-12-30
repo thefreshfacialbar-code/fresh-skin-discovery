@@ -4,12 +4,15 @@ import type { MarketingActivity, MarketingCampaign } from "@/lib/marketingHub";
 import { makeTrackingUrl } from "@/lib/marketingHub";
 import { deleteActivity, saveActivity, saveCampaign } from "./actions";
 
-type Props = { campaigns: MarketingCampaign[]; activities: MarketingActivity[] };
+type CalendarEvent = { id: string; title: string; event_date: string; event_type: string; description: string; repeat_annually: boolean };
+type CalendarTask = { id: string; title: string; due_date: string | null; status: string };
+type CalendarSuggestion = { id: string; title: string; suggested_date: string; status: string };
+type Props = { campaigns: MarketingCampaign[]; activities: MarketingActivity[]; events: CalendarEvent[]; tasks: CalendarTask[]; suggestions: CalendarSuggestion[] };
 const input = "w-full rounded-lg border border-[#DAD6DB] bg-white px-3 py-2 text-sm";
 const button = "rounded-full bg-[#6D617C] px-5 py-2 text-sm font-semibold text-white disabled:opacity-50";
 const statuses = ["idea","planned","scheduled","published","completed","cancelled"];
 function today() { return new Date().toLocaleDateString("en-CA"); }
-export default function MarketingHubClient({campaigns,activities}: Props) {
+export default function MarketingHubClient({campaigns,activities,events,tasks,suggestions}: Props) {
   const [tab,setTab] = useState<"calendar"|"campaigns"|"activities">("calendar");
   const [month,setMonth] = useState(today().slice(0,7));
   const [editingCampaign,setEditingCampaign] = useState<MarketingCampaign | null>(null);
@@ -36,6 +39,16 @@ export default function MarketingHubClient({campaigns,activities}: Props) {
   const startDay=new Date(y,m-1,1).getDay();
   const numberDays=new Date(y,m,0).getDate();
   const monthActivities=activities.filter(a=>a.scheduled_date.startsWith(month));
+  const monthEvents = events.flatMap(e => {
+    if (!e.repeat_annually) return e.event_date.startsWith(month) ? [{...e, displayDate:e.event_date}] : [];
+    const day = e.event_date.slice(5);
+    const displayDate = `${month.slice(0,4)}-${day}`;
+    const valid = !Number.isNaN(Date.parse(`${displayDate}T12:00:00Z`)) &&
+      new Date(`${displayDate}T12:00:00Z`).toISOString().slice(0,10) === displayDate;
+    return valid && displayDate >= e.event_date ? [{...e, displayDate}] : [];
+  });
+  const monthTasks = tasks.filter(t => t.due_date?.startsWith(month));
+  const monthSuggestions = suggestions.filter(s => s.status === "pending" && s.suggested_date.startsWith(month));
   const campaignLabel=(id:string|null)=>campaigns.find(c=>c.id===id)?.name || "No campaign";
   return <div className="mt-8 space-y-7">
     <div className="grid gap-4 sm:grid-cols-3">
@@ -56,21 +69,34 @@ export default function MarketingHubClient({campaigns,activities}: Props) {
         <h2 className="text-2xl" style={{fontFamily:"Georgia, serif"}}>Marketing Calendar</h2>
         <input aria-label="Calendar month" className={input+" max-w-44"} type="month" value={month} onChange={e=>setMonth(e.target.value)}/>
       </div>
+      <div className="mt-4 flex flex-wrap gap-3 text-xs text-[#5A5553]">
+        <span>🟣 Activities</span><span>🟠 Holidays & events</span><span>🔵 Task deadlines</span><span>🟢 Pending ideas</span>
+      </div>
       <div className="mt-5 grid grid-cols-7 gap-1 text-center text-xs font-semibold text-[#908A9B]">
         {["Sun","Mon","Tue","Wed","Thu","Fri","Sat"].map(d=><div key={d}>{d}</div>)}
         {Array.from({length:startDay},(_,i)=><div key={"empty"+i}/>)}
         {Array.from({length:numberDays},(_,i)=>{
           const date=`${month}-${String(i+1).padStart(2,"0")}`;
           const items=monthActivities.filter(a=>a.scheduled_date===date);
+          const dayEvents=monthEvents.filter(e=>e.displayDate===date);
+          const dayTasks=monthTasks.filter(t=>t.due_date===date);
+          const daySuggestions=monthSuggestions.filter(s=>s.suggested_date===date);
           return <div key={date} className="min-h-24 rounded-lg border border-[#E6E0E3] p-1 text-left sm:p-2">
             <p className="text-xs font-semibold">{i+1}</p>
             {items.map(a=><button key={a.id} title={`${a.title} — ${a.channel} (${a.status})`}
               onClick={()=>{setEditingActivity(a);setTab("activities");}}
               className="mt-1 block w-full truncate rounded bg-[#EEEAF3] px-1 py-1 text-left text-xs text-[#4E425E]">{a.title}</button>)}
+            {dayEvents.map(e=><a key={`event-${e.id}`} href="/fresh-desk/marketing/phase3"
+              title={`${e.title} — ${e.event_type}${e.description ? `: ${e.description}` : ""}${e.repeat_annually ? " (annual)" : ""}`}
+              className="mt-1 block w-full truncate rounded bg-amber-100 px-1 py-1 text-left text-xs text-amber-900">{e.title}</a>)}
+            {dayTasks.map(t=><a key={`task-${t.id}`} href={`/fresh-desk/my-tasks?task=${encodeURIComponent(t.id)}`}
+              title={`${t.title} — ${t.status}`} className="mt-1 block w-full truncate rounded bg-sky-100 px-1 py-1 text-left text-xs text-sky-900">{t.title}</a>)}
+            {daySuggestions.map(s=><a key={`idea-${s.id}`} href="/fresh-desk/marketing/planner"
+              title={`${s.title} — pending suggestion`} className="mt-1 block w-full truncate rounded bg-emerald-100 px-1 py-1 text-left text-xs text-emerald-900">{s.title}</a>)}
           </div>;
         })}
       </div>
-      <p className="mt-4 text-sm text-[#5A5553]">Select an activity to edit it. Use the Activities tab to schedule new posts or emails.</p>
+      <p className="mt-4 text-sm text-[#5A5553]">Select an activity to edit it. Other entries link to their respective planning or task pages.</p>
     </section>}
     {tab==="campaigns" && <div className="grid gap-6 lg:grid-cols-2">
       <section className="rounded-2xl border border-[#DAD6DB] bg-white p-6">
