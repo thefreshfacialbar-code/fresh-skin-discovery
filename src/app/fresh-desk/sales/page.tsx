@@ -309,7 +309,9 @@ const productBrand =
   category === "product"
     ? productClassification?.brand ?? "Unknown Brand"
     : undefined;
-
+if (category === "product" && productBrand === "Unknown Brand") {
+  
+}
 const productCategory =
   category === "product"
     ? productClassification?.category ?? "Uncategorized"
@@ -659,6 +661,8 @@ for (const entry of salesByItem) {
       : (entry.grossProfit / entry.totalSales) * 100;
 }
 console.log("Sales Summary Shopify totals:", shopifySales);
+
+
 const combinedSales = {
   service: boulevardSales.service,
   product: boulevardSales.product + shopifySales.product,
@@ -687,6 +691,26 @@ const salesCategories = [
   { key: "gratuity", label: "Gratuities" },
   { key: "event", label: "Events" },
 ] as const;
+const unknownBrandItems = salesByItem.filter(
+  (item) =>
+    item.category === "product" &&
+    (item.productBrand || "Unknown Brand") === "Unknown Brand"
+);
+
+
+const unknownBrandProductDetails = salesByItem
+  .filter(
+    (item) =>
+      item.category === "product" &&
+      (item.productBrand || "Unknown Brand") === "Unknown Brand"
+  )
+  .sort((a, b) => b.totalSales - a.totalSales);
+
+const unknownBrandProductTotal =
+  unknownBrandProductDetails.reduce(
+    (total, item) => total + item.totalSales,
+    0
+  );
 const productSalesByBrandMap = new Map<string, number>();
 
 for (const item of salesByItem) {
@@ -1261,6 +1285,92 @@ const sortedSalesByItem = [...salesByItem].sort((a, b) => {
     )}
   </div>
 </section>
+{unknownBrandProductDetails.length > 0 && (
+  <section className="mt-6 rounded-2xl border border-[#E8E1D9] bg-white p-6 shadow-sm">
+    <details>
+      <summary className="cursor-pointer list-none">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-semibold text-[#302C2A]">
+              Unknown Brand — Product Details
+            </h2>
+
+            <p className="mt-2 text-sm text-[#6F6966]">
+              Products, samples, kits, bundles, and promotional
+              gift cards without a single assigned brand.
+            </p>
+          </div>
+
+          <div className="text-right">
+            <p className="text-xl font-semibold text-[#302C2A]">
+              {unknownBrandProductTotal.toLocaleString("en-US", {
+                style: "currency",
+                currency: "USD",
+              })}
+            </p>
+
+            <p className="text-xs text-[#908A9B]">
+              {unknownBrandProductDetails.length} products
+              · Click to expand
+            </p>
+          </div>
+        </div>
+      </summary>
+
+      <div className="mt-6 overflow-x-auto">
+        <table className="w-full text-left text-sm">
+          <thead>
+            <tr className="border-b border-[#E8E1D9] text-[#6F6966]">
+              <th className="py-3">Source</th>
+              <th className="py-3">Product</th>
+              <th className="py-3 text-right">Quantity</th>
+              <th className="py-3 text-right">Sales</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {unknownBrandProductDetails.map((item, index) => (
+              <tr
+                key={`${item.source}-${item.itemName}-${index}`}
+                className="border-b border-[#F1ECE6]"
+              >
+                <td className="py-3 pr-4">{item.source}</td>
+
+                <td className="py-3 pr-4">{item.itemName}</td>
+
+                <td className="py-3 text-right">
+                  {item.quantity.toLocaleString("en-US")}
+                </td>
+
+                <td className="py-3 text-right">
+                  {item.totalSales.toLocaleString("en-US", {
+                    style: "currency",
+                    currency: "USD",
+                  })}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+
+          <tfoot>
+            <tr className="border-t-2 border-[#E8E1D9] bg-[#FAF8F5] font-semibold">
+              <td colSpan={3} className="py-4 pl-2">
+                Total Unknown Brand Sales
+              </td>
+
+              <td className="py-4 pr-2 text-right">
+                {unknownBrandProductTotal.toLocaleString("en-US", {
+                  style: "currency",
+                  currency: "USD",
+                })}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+    </details>
+  </section>
+)}
 <section className="mt-8 rounded-2xl border border-[#E8E1D9] bg-white p-6 shadow-sm">
   <h2 className="text-xl font-semibold text-[#302C2A]">
     Product Sales by Category
