@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { requireFreshDeskOwnerAdmin, requireFreshDeskEmployee } from '@/lib/requireFreshDeskEmployee';
 import { supabaseAdmin } from '@/lib/supabaseAdmin';
 import { notifyMarketingTask, retryMarketingNotification } from '@/lib/marketingTaskNotifications';
-const hub='/fresh-desk/marketing/phase3'; const mine='/fresh-desk/my-tasks';
+const hub='/fresh-desk/marketing/planning'; const mine='/fresh-desk/my-tasks';
 function str(form:FormData,key:string){return String(form.get(key)??'').trim();}
 function validDate(s:string){return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));}
 function check(result:{error?:{message:string}|null}){if(result.error) throw new Error(result.error.message);}
@@ -20,11 +20,109 @@ export async function saveCalendarEvent(form:FormData){
  check(await supabaseAdmin.from('marketing_calendar_events').insert({business_id:user.business_id,title,event_date:date,event_type:type,description:str(form,'description'),repeat_annually:form.get('repeat_annually')==='on',created_by:user.id}));refresh();
 }
 export async function deleteCalendarEvent(form:FormData){const user=await owner();check(await supabaseAdmin.from('marketing_calendar_events').delete().eq('id',str(form,'id')).eq('business_id',user.business_id));refresh();}
-export async function savePlaybookTemplate(form:FormData){
- const user=await owner();const title=str(form,'title');if(!title)throw new Error('Title required');
- const id=str(form,'id');const data={business_id:user.business_id,title,channel:str(form,'channel')||'social',objective:str(form,'objective'),audience:str(form,'audience'),content_draft:str(form,'content_draft'),call_to_action:str(form,'call_to_action'),active:form.get('active')==='on',updated_at:new Date().toISOString()};
- if(id){check(await supabaseAdmin.from('marketing_playbook_templates').update(data).eq('id',id).eq('business_id',user.business_id));}
- else{check(await supabaseAdmin.from('marketing_playbook_templates').insert(data));}refresh();
+
+
+export async function savePlaybookTemplate(form: FormData) {
+  const user = await owner();
+
+  const title = str(form, "title");
+  if (!title) throw new Error("Title required");
+
+  const id = str(form, "id");
+
+  const contentType = str(form, "content_type") || "engagement";
+  const season = str(form, "season") || "year_round";
+
+  const validContentTypes = [
+    "education",
+    "service",
+    "skin_discovery",
+    "engagement",
+  ];
+
+  const validSeasons = [
+    "year_round",
+    "winter",
+    "spring",
+    "summer",
+    "fall",
+  ];
+
+  if (!validContentTypes.includes(contentType)) {
+    throw new Error("Invalid content type");
+  }
+
+  if (!validSeasons.includes(season)) {
+    throw new Error("Invalid season");
+  }
+
+  const validPlatforms = ["instagram", "facebook", "tiktok"];
+
+  const platforms = form
+    .getAll("platforms")
+    .map((value) => String(value))
+    .filter((value) => validPlatforms.includes(value));
+
+  const uniquePlatforms = [...new Set(platforms)];
+
+  if (uniquePlatforms.length === 0) {
+    throw new Error("Select at least one publishing platform");
+  }
+
+  const mediaFormat = str(form, "media_format") || "single_image";
+
+  const validMediaFormats = [
+    "single_image",
+    "carousel",
+    "short_video",
+  ];
+
+  if (!validMediaFormats.includes(mediaFormat)) {
+    throw new Error("Invalid media format");
+  }
+
+  const mediaBrief = str(form, "media_brief");
+
+  const primaryChannel = uniquePlatforms.includes("instagram")
+    ? "instagram"
+    : uniquePlatforms.includes("facebook")
+      ? "facebook"
+      : "other";
+
+  const data = {
+    business_id: user.business_id,
+    title,
+    channel: primaryChannel,
+    objective: str(form, "objective"),
+    audience: str(form, "audience"),
+    content_draft: str(form, "content_draft"),
+    call_to_action: str(form, "call_to_action"),
+    content_type: contentType,
+    season,
+    platforms: uniquePlatforms,
+    media_format: mediaFormat,
+    media_brief: mediaBrief,
+    active: form.get("active") === "on",
+    updated_at: new Date().toISOString(),
+  };
+
+  if (id) {
+    check(
+      await supabaseAdmin
+        .from("marketing_playbook_templates")
+        .update(data)
+        .eq("id", id)
+        .eq("business_id", user.business_id),
+    );
+  } else {
+    check(
+      await supabaseAdmin
+        .from("marketing_playbook_templates")
+        .insert(data),
+    );
+  }
+
+  refresh();
 }
 export async function saveCampaignBrief(form:FormData){
  const user=await owner();const campaignId=str(form,'campaign_id');

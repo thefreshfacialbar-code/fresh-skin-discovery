@@ -8,7 +8,11 @@ export default async function PlannerPage(){
  const session=await requireFreshDeskOwnerAdmin();
  if(!session)redirect("/fresh-desk");
  const {data,error}=await supabaseAdmin.from("marketing_plan_suggestions")
-  .select("id,batch_id,suggested_date,title,channel,campaign_name,objective,audience,content_draft,call_to_action,destination_url,utm_source,utm_medium,utm_campaign,utm_content,status,activity_id")
+  
+.select(
+  "id,batch_id,suggested_date,title,channel,campaign_name,objective,audience,content_draft,call_to_action,destination_url,utm_source,utm_medium,utm_campaign,utm_content,status,activity_id,platforms,media_format,media_brief,media_url,instagram_caption,facebook_caption,tiktok_caption",
+)
+
   .eq("business_id",session.employee.business_id).order("created_at",{ascending:false}).limit(150);
  return <main className="min-h-screen bg-[#FAF7F1] px-6 py-10 text-[#302C2A]">
   <div className="mx-auto max-w-6xl">
